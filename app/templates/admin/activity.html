@@ -1,0 +1,90 @@
+{% extends "layouts/app.html" %}
+{% from "_macros.html" import render_pagination %}
+
+{% block title %}Website Activity – Admin – StudyMate{% endblock %}
+{% block page_title %}Website Activity Monitor{% endblock %}
+{% block page_subtitle %}Real-time audit of user actions, logins, uploads, AI requests, and quiz activity{% endblock %}
+
+{% block content %}
+<!-- 7-day action summary pills -->
+{% if summary %}
+  <div class="sm-card p-3 mb-4">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="small fw-semibold text-muted me-2"><i class="bi bi-graph-up me-1"></i>Top actions (7 days):</span>
+      {% for s in summary %}
+        <a href="{{ url_for('admin.activity', action_type=s.action_type) }}" class="type-pill {{ 'pill-indigo' if action_type != s.action_type else 'pill-purple' }} text-decoration-none">{{ s.action_type.replace('_', ' ') }} <strong class="ms-1">{{ s.c }}</strong></a>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}
+
+<div class="sm-card p-4 mb-4">
+  <form method="get" action="{{ url_for('admin.activity') }}" class="row g-3 align-items-end">
+    <div class="col-md-4">
+      <label for="actUser" class="form-label small fw-semibold">Filter by User</label>
+      <input type="text" id="actUser" name="user" class="form-control" value="{{ user_q }}" placeholder="Username, name, or email..." maxlength="100">
+    </div>
+    <div class="col-md-4">
+      <label for="actType" class="form-label small fw-semibold">Action Type</label>
+      <select id="actType" name="action_type" class="form-select">
+        <option value="">All Action Types</option>
+        {% for at in action_types %}
+          <option value="{{ at }}" {% if action_type == at %}selected{% endif %}>{{ at }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4 d-flex gap-2">
+      <button type="submit" class="btn btn-primary rounded-pill px-4 flex-grow-1"><i class="bi bi-funnel me-1"></i>Apply Filters</button>
+      {% if user_q or action_type %}<a href="{{ url_for('admin.activity') }}" class="btn btn-outline-secondary rounded-pill px-3" title="Reset"><i class="bi bi-x-lg"></i></a>{% endif %}
+    </div>
+  </form>
+</div>
+
+<div class="sm-card p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold mb-0">Activity Log Entries <span class="badge text-bg-primary rounded-pill ms-1">{{ pagination.total }}</span></h5>
+    <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" onclick="window.location.reload()"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>
+  </div>
+
+  {% if logs %}
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead class="table-light">
+          <tr>
+            <th class="small text-muted">When</th>
+            <th class="small text-muted">User</th>
+            <th class="small text-muted">Action</th>
+            <th class="small text-muted">Description</th>
+            <th class="small text-muted">IP Address</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+            <tr>
+              <td class="small text-muted text-nowrap">{{ log.created_at|datefmt('%d %b %H:%M:%S') }}<div style="font-size:0.72rem">{{ log.created_at|timeago }}</div></td>
+              <td class="small">
+                {% if log.user_id %}
+                  <a href="{{ url_for('admin.student_detail', user_id=log.user_id) }}" class="fw-semibold text-decoration-none">{{ log.full_name or log.username }}</a>
+                  <div class="text-muted" style="font-size:0.74rem">{{ log.email }}</div>
+                {% else %}
+                  <span class="text-muted fst-italic">Guest / Deleted user</span>
+                {% endif %}
+              </td>
+              <td><span class="type-pill pill-sky">{{ log.action_type }}</span></td>
+              <td class="small">{{ log.description }}</td>
+              <td class="small text-muted font-monospace">{{ log.ip_address or '—' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {{ render_pagination(pagination) }}
+  {% else %}
+    <div class="text-center py-5">
+      <i class="bi bi-activity display-3 text-muted opacity-50 d-block mb-3"></i>
+      <h5 class="fw-bold">No activity entries match</h5>
+      <p class="small text-muted">Adjust your filters to view more activity.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

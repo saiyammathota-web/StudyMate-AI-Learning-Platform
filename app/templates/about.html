@@ -1,0 +1,60 @@
+{% extends "layouts/public.html" %}
+
+{% block title %}About Us – StudyMate{% endblock %}
+
+{% block content %}
+<section class="hero-section py-5">
+  <div class="container py-lg-4 text-center">
+    <span class="hero-badge mb-3"><i class="bi bi-heart-fill"></i> About StudyMate</span>
+    <h1 class="display-4 fw-bold mb-3">Empowering students to <span class="text-gradient">learn deeply</span></h1>
+    <p class="lead text-muted mx-auto mb-0" style="max-width:720px">StudyMate was built on a simple idea: students learn best when they actively engage with their own study materials — not by reading generic summaries on the internet.</p>
+  </div>
+</section>
+
+<section class="py-5">
+  <div class="container">
+    <div class="row g-5 align-items-center mb-5">
+      <div class="col-lg-6">
+        <h2 class="fw-bold mb-3">Our Mission</h2>
+        <p class="text-muted" style="line-height:1.8">University and college students spend countless hours highlighting PDFs, reformatting messy lecture slides, and hunting for practice questions. StudyMate brings that entire workflow into one clean, intelligent workspace.</p>
+        <p class="text-muted" style="line-height:1.8">By combining Google Gemini's advanced reasoning with retrieval over your exact PDF pages (via PyPDF text extraction), StudyMate answers questions grounded in <strong>your syllabus</strong> — citing the exact page numbers it used and honestly telling you when a topic isn't covered in your uploaded material.</p>
+      </div>
+      <div class="col-lg-6">
+        <div class="sm-card p-4 p-md-5 bg-grad-soft border-0">
+          <div class="row g-3 text-center">
+            <div class="col-6"><div class="stat-card"><div class="stat-icon icon-tint-indigo mx-auto mb-2"><i class="bi bi-shield-check"></i></div><h6 class="fw-bold">Privacy First</h6><p class="small text-muted mb-0">Your PDFs are stored privately and never shared with other students.</p></div></div>
+            <div class="col-6"><div class="stat-card"><div class="stat-icon icon-tint-emerald mx-auto mb-2"><i class="bi bi-bullseye"></i></div><h6 class="fw-bold">Grounded Accuracy</h6><p class="small text-muted mb-0">Answers cite page numbers from your own uploaded documents.</p></div></div>
+            <div class="col-6"><div class="stat-card"><div class="stat-icon icon-tint-purple mx-auto mb-2"><i class="bi bi-lightning-charge"></i></div><h6 class="fw-bold">All-in-One</h6><p class="small text-muted mb-0">Chat, notes, questions, quizzes, planner, and analytics together.</p></div></div>
+            <div class="col-6"><div class="stat-card"><div class="stat-icon icon-tint-amber mx-auto mb-2"><i class="bi bi-universal-access-circle"></i></div><h6 class="fw-bold">Accessible Anywhere</h6><p class="small text-muted mb-0">Fully responsive design with light and dark themes.</p></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="text-center mb-4">
+      <h2 class="fw-bold">Built with Modern, Reliable Technology</h2>
+      <p class="text-muted">A transparent, open architecture you can deploy anywhere.</p>
+    </div>
+    <div class="row g-4">
+      {% for tech, desc, icon in [
+        ('Python Flask', 'Lightweight, modular backend with blueprints, secure sessions, CSRF protection, and Werkzeug password hashing.', 'bi-filetype-py'),
+        ('MySQL Database', '19 normalized InnoDB tables with foreign keys and parameterised queries for integrity and SQL-injection safety.', 'bi-database-fill'),
+        ('Google Gemini AI', 'Structured JSON generation and grounded chat completions through the official google-genai SDK.', 'bi-stars'),
+        ('PyPDF + TF-IDF', 'Page-aware text extraction and smart retrieval so the AI focuses on the most relevant pages.', 'bi-file-earmark-text'),
+        ('Bootstrap 5', 'Responsive, mobile-first UI components with Bootstrap Icons and Chart.js visualizations.', 'bi-bootstrap-fill'),
+        ('Export Tools', 'Clean PDF downloads (fpdf2), Markdown and plain text exports, plus secure file streaming.', 'bi-download'),
+      ] %}
+        <div class="col-md-6 col-lg-4">
+          <div class="sm-card sm-card-hover h-100 p-4 d-flex gap-3">
+            <div class="stat-icon icon-tint-indigo flex-shrink-0"><i class="bi {{ icon }}"></i></div>
+            <div>
+              <h5 class="fw-bold mb-2">{{ tech }}</h5>
+              <p class="small text-muted mb-0">{{ desc }}</p>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

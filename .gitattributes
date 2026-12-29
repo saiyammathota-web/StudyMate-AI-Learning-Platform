@@ -1,0 +1,20 @@
+* text=auto eol=lf
+
+*.py text eol=lf
+*.sql text eol=lf
+*.html text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.md text eol=lf
+*.example text eol=lf
+*.ini text eol=lf
+
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary

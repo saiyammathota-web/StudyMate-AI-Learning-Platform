@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_flashes %}
+
+{% block body %}
+<div class="container-fluid min-vh-100 p-0">
+  <div class="row g-0 min-vh-100">
+    <!-- Left brand showcase panel -->
+    <div class="col-lg-5 d-none d-lg-flex flex-column justify-content-between p-5 text-white bg-gradient-brand position-relative overflow-hidden">
+      <div class="position-absolute rounded-circle" style="width:420px;height:420px;background:rgba(255,255,255,0.08);top:-140px;right:-140px"></div>
+      <div class="position-absolute rounded-circle" style="width:300px;height:300px;background:rgba(255,255,255,0.07);bottom:-100px;left:-90px"></div>
+      <div class="position-relative">
+        <a href="{{ url_for('main.landing') }}" class="d-inline-flex align-items-center gap-2 text-white fw-bold fs-3">
+          <img src="{{ url_for('static', filename='img/logo.svg') }}" width="44" height="44" alt="StudyMate">
+          <span>StudyMate</span>
+        </a>
+      </div>
+      <div class="position-relative my-auto py-5">
+        <span class="badge rounded-pill text-bg-light text-primary mb-4 px-3 py-2 fw-semibold"><i class="bi bi-stars me-1"></i>AI-Powered Learning</span>
+        <h1 class="display-5 fw-bold lh-sm mb-4">Study smarter,<br>not harder.</h1>
+        <p class="fs-5 opacity-75 mb-5">Upload your PDFs and let StudyMate turn them into interactive tutoring, clear notes, practice questions, and timed mock exams.</p>
+        <div class="d-grid gap-3">
+          <div class="d-flex align-items-center gap-3">
+            <span class="rounded-3 p-2 d-inline-flex" style="background:rgba(255,255,255,0.16)"><i class="bi bi-chat-square-text-fill fs-4"></i></span>
+            <div><strong>Chat with any PDF</strong><div class="small opacity-75">Answers grounded in your pages with citations</div></div>
+          </div>
+          <div class="d-flex align-items-center gap-3">
+            <span class="rounded-3 p-2 d-inline-flex" style="background:rgba(255,255,255,0.16)"><i class="bi bi-journal-richtext fs-4"></i></span>
+            <div><strong>Instant study notes &amp; questions</strong><div class="small opacity-75">6 note formats and 6 question types</div></div>
+          </div>
+          <div class="d-flex align-items-center gap-3">
+            <span class="rounded-3 p-2 d-inline-flex" style="background:rgba(255,255,255,0.16)"><i class="bi bi-graph-up-arrow fs-4"></i></span>
+            <div><strong>Track your progress</strong><div class="small opacity-75">Smart planner, timers, and score analytics</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="position-relative small opacity-75">&copy; {{ current_year }} StudyMate. Built for curious students.</div>
+    </div>
+
+    <!-- Right form panel -->
+    <div class="col-lg-7 d-flex align-items-center justify-content-center p-3 p-sm-5">
+      <div class="w-100" style="max-width: 500px;">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <a href="{{ url_for('main.landing') }}" class="d-inline-flex align-items-center gap-2 fw-bold fs-4 text-dark-emphasis text-decoration-none" style="color:var(--sm-text)">
+            <img src="{{ url_for('static', filename='img/logo.svg') }}" width="34" height="34" alt="StudyMate">
+            <span class="d-lg-none">StudyMate</span>
+          </a>
+          <div class="ms-auto d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" data-theme-toggle><i class="bi bi-sun-fill"></i></button>
+            <a href="{{ url_for('main.landing') }}" class="btn btn-sm btn-link text-muted text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Back to home</a>
+          </div>
+        </div>
+        {{ render_flashes() }}
+        {% block auth_content %}{% endblock %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

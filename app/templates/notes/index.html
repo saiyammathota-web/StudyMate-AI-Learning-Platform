@@ -1,0 +1,155 @@
+{% extends "layouts/app.html" %}
+{% from "_macros.html" import render_pagination, notes_type_pill, model_badge %}
+
+{% block title %}AI Notes Generator – StudyMate{% endblock %}
+{% block page_title %}AI Notes Generator{% endblock %}
+{% block page_subtitle %}Generate 6 styles of study notes from your PDFs and export as PDF, Markdown, or TXT{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+  <!-- Generator Panel -->
+  <div class="col-lg-5">
+    <div class="sm-card p-4 sticky-lg-top" style="top:88px;z-index:1">
+      <div class="d-flex align-items-center gap-2 mb-3">
+        <span class="stat-icon icon-tint-purple"><i class="bi bi-journal-richtext"></i></span>
+        <div>
+          <h5 class="fw-bold mb-0">Create New Notes</h5>
+          <span class="small text-muted">Grounded in your uploaded PDF text</span>
+        </div>
+      </div>
+
+      <form method="post" action="{{ url_for('notes.generate') }}" id="notesGenerateForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label for="notesDocSelect" class="form-label small fw-semibold">Source PDF *</label>
+          <select class="form-select" id="notesDocSelect" name="document_id" required>
+            <option value="all">All My PDFs (Broad coverage)</option>
+            {% for doc in documents %}
+              <option value="{{ doc.id }}">{{ doc.title }} ({{ doc.subject }})</option>
+            {% endfor %}
+          </select>
+          {% if not documents %}
+            <div class="form-text text-danger">You have no PDFs uploaded yet. <a href="{{ url_for('documents.index') }}">Upload one first.</a></div>
+          {% endif %}
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Notes Format (6 types)</label>
+          <div class="row g-2">
+            {% set icons = {'short':'bi-lightning-charge-fill','detailed':'bi-journal-text','topic_wise':'bi-diagram-3-fill','definitions':'bi-book-fill','key_points':'bi-key-fill','exam_prep':'bi-mortarboard-fill'} %}
+            {% for key, label in notes_types.items() %}
+              <div class="col-6">
+                <input type="radio" class="btn-check" name="notes_type" id="ntype_{{ key }}" value="{{ key }}" {% if default_type == key or (not default_type and loop.first) %}checked{% endif %}>
+                <label class="btn btn-outline-primary w-100 text-start btn-sm py-2 rounded-3" for="ntype_{{ key }}">
+                  <i class="bi {{ icons.get(key, 'bi-file-text') }} me-1"></i><span class="small">{{ label }}</span>
+                </label>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label for="notesTopic" class="form-label small fw-semibold">Focus Topic <span class="text-muted fw-normal">(optional)</span></label>
+          <input type="text" class="form-control" id="notesTopic" name="topic" maxlength="220" placeholder="e.g. Photosynthesis, Linked Lists, SQL Joins">
+        </div>
+
+        <div class="row g-2 mb-4">
+          <div class="col-6">
+            <label for="notesSubject" class="form-label small fw-semibold">Subject <span class="text-muted fw-normal">(opt.)</span></label>
+            <input type="text" class="form-control form-control-sm" id="notesSubject" name="subject" maxlength="120" placeholder="e.g. Biology">
+          </div>
+          <div class="col-6">
+            <label for="notesTitle" class="form-label small fw-semibold">Custom Title <span class="text-muted fw-normal">(opt.)</span></label>
+            <input type="text" class="form-control form-control-sm" id="notesTitle" name="title" maxlength="220" placeholder="Auto-generated">
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-gradient w-100 rounded-3 py-2 fw-semibold" id="notesSubmitBtn" {% if not documents %}disabled{% endif %}>
+          <i class="bi bi-stars me-2"></i>Generate Notes
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Saved Notes Library -->
+  <div class="col-lg-7">
+    <!-- Filter tabs -->
+    <div class="sm-card p-3 mb-4">
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        <a href="{{ url_for('notes.index') }}" class="btn btn-sm {% if not selected_type %}btn-primary{% else %}btn-outline-primary{% endif %} rounded-pill px-3">All ({{ type_counts.values()|sum }})</a>
+        {% for key, label in notes_types.items() %}
+          <a href="{{ url_for('notes.index', type=key) }}" class="btn btn-sm {% if selected_type == key %}btn-primary{% else %}btn-outline-secondary{% endif %} rounded-pill px-3">
+            {{ label }} <span class="badge rounded-pill text-bg-light text-dark ms-1">{{ type_counts.get(key, 0) }}</span>
+          </a>
+        {% endfor %}
+      </div>
+      <form method="get" action="{{ url_for('notes.index') }}" class="d-flex gap-2">
+        {% if selected_type %}<input type="hidden" name="type" value="{{ selected_type }}">{% endif %}
+        <input type="text" class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="Search notes by title, topic, or content...">
+        <button type="submit" class="btn btn-sm btn-outline-primary rounded-3 px-3">Search</button>
+        {% if q %}<a href="{{ url_for('notes.index', type=selected_type or None) }}" class="btn btn-sm btn-outline-secondary rounded-3"><i class="bi bi-x"></i></a>{% endif %}
+      </form>
+    </div>
+
+    {% if notes %}
+      <div class="d-grid gap-3">
+        {% for n in notes %}
+          <div class="sm-card sm-card-hover p-4 animate-fade-up">
+            <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap mb-2">
+              <div>
+                {{ notes_type_pill(n.notes_type) }}
+                {% if n.subject %}<span class="type-pill pill-indigo ms-1">{{ n.subject }}</span>{% endif %}
+              </div>
+              <div class="d-flex align-items-center gap-2">
+                {{ model_badge(n.model_used) }}
+                <span class="small text-muted">{{ n.created_at|timeago }}</span>
+              </div>
+            </div>
+            <h5 class="fw-bold mb-2"><a href="{{ url_for('notes.detail', note_id=n.id) }}" class="text-decoration-none" style="color:var(--sm-text)">{{ n.title }}</a></h5>
+            {% if n.topic %}<div class="small text-muted mb-2"><i class="bi bi-bullseye me-1"></i>Topic: {{ n.topic }}</div>{% endif %}
+            <p class="small text-muted mb-3">{{ n.content|replace('#','')|replace('*','')|truncate(200) }}</p>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-3 border-top">
+              <a href="{{ url_for('notes.detail', note_id=n.id) }}" class="btn btn-sm btn-primary rounded-pill px-3"><i class="bi bi-book-open me-1"></i>Read Notes</a>
+              <div class="d-flex align-items-center gap-1">
+                <a href="{{ url_for('notes.download', note_id=n.id, fmt='pdf') }}" class="btn btn-sm btn-outline-danger rounded-pill px-2" title="Download PDF"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</a>
+                <a href="{{ url_for('notes.download', note_id=n.id, fmt='md') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-2" title="Download Markdown">MD</a>
+                <a href="{{ url_for('notes.download', note_id=n.id, fmt='txt') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-2" title="Download Text">TXT</a>
+                <form method="post" action="{{ url_for('notes.delete', note_id=n.id) }}" data-confirm="Delete '{{ n.title }}'?" class="d-inline m-0 ms-1">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-sm btn-link text-danger p-1" title="Delete notes"><i class="bi bi-trash"></i></button>
+                </form>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      {{ render_pagination(pagination) }}
+    {% else %}
+      <div class="sm-card p-5 text-center">
+        <div class="stat-icon icon-tint-purple mx-auto mb-3" style="width:70px;height:70px;font-size:2rem"><i class="bi bi-journal-plus"></i></div>
+        {% if selected_type or q %}
+          <h5 class="fw-bold">No notes found for this filter</h5>
+          <p class="text-muted small">Try viewing all note types or clearing your search query.</p>
+          <a href="{{ url_for('notes.index') }}" class="btn btn-outline-primary rounded-pill">Show All Notes</a>
+        {% else %}
+          <h5 class="fw-bold">No notes generated yet</h5>
+          <p class="text-muted small mx-auto" style="max-width:420px">Choose a PDF and one of the six note formats in the panel to generate structured, exam-ready notes in seconds.</p>
+        {% endif %}
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('notesGenerateForm').addEventListener('submit', function () {
+  var btn = document.getElementById('notesSubmitBtn');
+  if (btn && !btn.disabled) {
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Generating notes...';
+    btn.classList.add('disabled');
+    btn.setAttribute('aria-busy', 'true');
+  }
+});
+</script>
+{% endblock %}

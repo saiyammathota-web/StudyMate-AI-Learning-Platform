@@ -1,0 +1,198 @@
+{% extends "layouts/app.html" %}
+{% from "_macros.html" import avatar_img %}
+
+{% block title %}User Profile – StudyMate{% endblock %}
+{% block page_title %}User Profile{% endblock %}
+{% block page_subtitle %}Manage your personal information, profile picture, security, and achievements{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <!-- Left Sidebar: Avatar & Summary -->
+  <div class="col-lg-4">
+    <div class="sm-card p-4 text-center mb-4">
+      <div class="d-flex justify-content-center mb-3 position-relative">
+        {% if profile.avatar_filename %}
+          <img src="{{ url_for('main.serve_avatar', filename=profile.avatar_filename) }}" alt="{{ profile.full_name }}" class="rounded-circle shadow-sm" style="width:112px;height:112px;object-fit:cover;border:4px solid rgba(79,70,229,0.2)" id="profileAvatarPreview">
+        {% else %}
+          <div class="rounded-circle text-white d-flex align-items-center justify-content-center fw-bold shadow-sm bg-gradient-brand" style="width:112px;height:112px;font-size:2.4rem;border:4px solid rgba(79,70,229,0.15)" id="profileAvatarPreview">
+            {{ profile.full_name|initials }}
+          </div>
+        {% endif %}
+      </div>
+
+      <h4 class="fw-bold mb-1">{{ profile.full_name }}</h4>
+      <div class="text-muted small mb-2">@{{ profile.username }}</div>
+      <div class="d-flex justify-content-center gap-2 mb-3 flex-wrap">
+        <span class="type-pill {{ 'pill-purple' if profile.role == 'admin' else 'pill-indigo' }} text-capitalize"><i class="bi bi-shield-check me-1"></i>{{ profile.role }}</span>
+        {% if profile.email_verified %}
+          <span class="badge text-bg-success rounded-pill"><i class="bi bi-patch-check-fill me-1"></i>Verified</span>
+        {% else %}
+          <span class="badge text-bg-light border text-muted rounded-pill">Unverified Email</span>
+        {% endif %}
+      </div>
+      {% if profile.bio %}
+        <p class="small text-muted fst-italic mb-3">"{{ profile.bio }}"</p>
+      {% endif %}
+
+      <hr class="my-3">
+      <form method="post" action="{{ url_for('profile.upload_avatar') }}" enctype="multipart/form-data" id="avatarUploadForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="avatarInput" class="form-label small fw-semibold d-block">Change Profile Picture</label>
+        <input type="file" class="form-control form-control-sm mb-2" id="avatarInput" name="avatar" accept="image/png,image/jpeg,image/webp,image/gif" required>
+        <div class="form-text mb-3" style="font-size:0.73rem">JPG, PNG, WebP or GIF. Max {{ (config.MAX_AVATAR_BYTES / 1048576)|round(0)|int }} MB. Square images look best.</div>
+        <button type="submit" class="btn btn-sm btn-outline-primary w-100 rounded-pill"><i class="bi bi-camera me-1"></i>Upload Photo</button>
+      </form>
+
+      <hr class="my-3">
+      <div class="text-start small d-grid gap-2 text-muted">
+        <div><i class="bi bi-envelope me-2 text-primary"></i>{{ profile.email }}</div>
+        {% if profile.phone %}<div><i class="bi bi-telephone me-2 text-primary"></i>{{ profile.phone }}</div>{% endif %}
+        {% if profile.college %}<div><i class="bi bi-building me-2 text-primary"></i>{{ profile.college }}</div>{% endif %}
+        <div><i class="bi bi-calendar-check me-2 text-primary"></i>Joined {{ profile.created_at|datefmt('%B %Y') }}</div>
+        {% if profile.last_login_at %}<div><i class="bi bi-box-arrow-in-right me-2 text-primary"></i>Last login {{ profile.last_login_at|timeago }}</div>{% endif %}
+      </div>
+    </div>
+
+    <!-- Quick Stats -->
+    <div class="sm-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-bar-chart-fill text-primary me-2"></i>Learning Snapshot</h6>
+      <div class="row g-2 text-center">
+        {% for val, lbl in [(stats.total_pdfs, 'PDFs'), (stats.study_hours ~ 'h', 'Study Time'), (stats.completed_quizzes, 'Quizzes'), (stats.best_quiz_score|round|int ~ '%', 'Best Quiz'), (stats.total_notes, 'Notes'), (streak ~ 'd', 'Streak')] %}
+          <div class="col-4">
+            <div class="p-2 rounded-3 bg-grad-soft h-100">
+              <div class="fw-bold text-primary">{{ val }}</div>
+              <div class="text-muted" style="font-size:0.7rem">{{ lbl }}</div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Main Content -->
+  <div class="col-lg-8">
+    <!-- Edit Details -->
+    <div class="sm-card p-4 mb-4">
+      <h5 class="fw-bold mb-3"><i class="bi bi-person-lines-fill text-primary me-2"></i>Personal Information</h5>
+      <form method="post" action="{{ url_for('profile.update_profile') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label for="profFullName" class="form-label small fw-semibold">Full Name *</label>
+            <input type="text" class="form-control" id="profFullName" name="full_name" value="{{ profile.full_name }}" maxlength="120" required minlength="2">
+          </div>
+          <div class="col-md-6">
+            <label for="profUsername" class="form-label small fw-semibold">Username *</label>
+            <input type="text" class="form-control" id="profUsername" name="username" value="{{ profile.username }}" maxlength="50" pattern="[A-Za-z0-9_]{3,30}" required>
+          </div>
+          <div class="col-md-6">
+            <label for="profEmail" class="form-label small fw-semibold">Email Address *</label>
+            <input type="email" class="form-control" id="profEmail" name="email" value="{{ profile.email }}" maxlength="150" required>
+          </div>
+          <div class="col-md-6">
+            <label for="profPhone" class="form-label small fw-semibold">Phone Number</label>
+            <input type="tel" class="form-control" id="profPhone" name="phone" value="{{ profile.phone or '' }}" maxlength="30" placeholder="+91 98765 43210">
+          </div>
+          <div class="col-md-6">
+            <label for="profCollege" class="form-label small fw-semibold">College / Institution</label>
+            <input type="text" class="form-control" id="profCollege" name="college" value="{{ profile.college or '' }}" maxlength="180" placeholder="e.g. Delhi University">
+          </div>
+          <div class="col-md-4">
+            <label for="profCourse" class="form-label small fw-semibold">Course / Degree</label>
+            <input type="text" class="form-control" id="profCourse" name="course" value="{{ profile.course or '' }}" maxlength="120" placeholder="e.g. B.Sc Computer Science">
+          </div>
+          <div class="col-md-2">
+            <label for="profSem" class="form-label small fw-semibold">Semester</label>
+            <input type="text" class="form-control" id="profSem" name="semester" value="{{ profile.semester or '' }}" maxlength="30" placeholder="4">
+          </div>
+          <div class="col-12">
+            <label for="profBio" class="form-label small fw-semibold">Bio / About Me</label>
+            <textarea class="form-control" id="profBio" name="bio" rows="3" maxlength="500" placeholder="Share your study goals or interests...">{{ profile.bio or '' }}</textarea>
+            <div class="form-text text-end"><span id="bioCount">0</span>/500</div>
+          </div>
+          <div class="col-12">
+            <button type="submit" class="btn btn-gradient rounded-pill px-4"><i class="bi bi-check2 me-1"></i>Save Profile Changes</button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <!-- Change Password -->
+    <div class="sm-card p-4 mb-4">
+      <h5 class="fw-bold mb-2"><i class="bi bi-shield-lock-fill text-success me-2"></i>Change Password</h5>
+      <p class="small text-muted mb-3">Changing your password signs out all other active sessions on other devices for security.</p>
+      <form method="post" action="{{ url_for('profile.change_password') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-4">
+            <label for="curPw" class="form-label small fw-semibold">Current Password</label>
+            <input type="password" class="form-control" id="curPw" name="current_password" required autocomplete="current-password">
+          </div>
+          <div class="col-md-4">
+            <label for="newPw" class="form-label small fw-semibold">New Password</label>
+            <input type="password" class="form-control" id="newPw" name="new_password" required minlength="8" autocomplete="new-password">
+          </div>
+          <div class="col-md-4">
+            <label for="confPw" class="form-label small fw-semibold">Confirm New Password</label>
+            <input type="password" class="form-control" id="confPw" name="confirm_password" required minlength="8" autocomplete="new-password">
+          </div>
+        </div>
+        <div class="small text-muted mt-2"><i class="bi bi-info-circle me-1"></i>At least 8 characters with uppercase, lowercase, and a number.</div>
+        <button type="submit" class="btn btn-outline-success rounded-pill px-4 mt-3"><i class="bi bi-key me-1"></i>Update Password</button>
+      </form>
+    </div>
+
+    <!-- Badges -->
+    <div class="sm-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0"><i class="bi bi-award-fill text-warning me-2"></i>Achievement Badges</h5>
+        <span class="badge text-bg-warning text-dark rounded-pill">{{ badges|selectattr('earned')|list|length }} / {{ badges|length }} Earned</span>
+      </div>
+      <div class="row g-3">
+        {% for b in badges %}
+          <div class="col-sm-6 col-xl-3">
+            <div class="p-3 rounded-4 text-center h-100 border {% if b.earned %}bg-grad-soft border-primary-subtle{% else %}opacity-50{% endif %}" style="border-color:rgba(148,163,184,0.2) !important">
+              <div class="stat-icon {{ 'icon-tint-amber' if b.earned else '' }} mx-auto mb-2" style="width:46px;height:46px;font-size:1.3rem">
+                <i class="bi {{ b.icon if b.earned else 'bi-lock-fill' }}"></i>
+              </div>
+              <div class="fw-bold small">{{ b.title }}</div>
+              <div class="text-muted" style="font-size:0.72rem">{{ b.desc }}</div>
+              {% if b.earned %}<span class="badge text-bg-success rounded-pill mt-2" style="font-size:0.65rem">Unlocked</span>{% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var bio = document.getElementById('profBio');
+  var counter = document.getElementById('bioCount');
+  function updateCount() { counter.textContent = String(bio.value.length); }
+  bio.addEventListener('input', updateCount);
+  updateCount();
+
+  var avatarInput = document.getElementById('avatarInput');
+  avatarInput.addEventListener('change', function () {
+    if (this.files && this.files[0]) {
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        var old = document.getElementById('profileAvatarPreview');
+        var img = document.createElement('img');
+        img.src = e.target.result;
+        img.className = old.className;
+        img.id = 'profileAvatarPreview';
+        img.style.cssText = 'width:112px;height:112px;object-fit:cover;border:4px solid rgba(79,70,229,0.2)';
+        img.alt = 'Avatar preview';
+        old.parentNode.replaceChild(img, old);
+      };
+      reader.readAsDataURL(this.files[0]);
+    }
+  });
+})();
+</script>
+{% endblock %}

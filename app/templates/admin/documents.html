@@ -1,0 +1,92 @@
+{% extends "layouts/app.html" %}
+{% from "_macros.html" import render_pagination %}
+
+{% block title %}All Documents – Admin – StudyMate{% endblock %}
+{% block page_title %}Platform Documents{% endblock %}
+{% block page_subtitle %}Moderate uploaded study PDFs across all student accounts{% endblock %}
+
+{% block content %}
+<div class="sm-card p-4 mb-4">
+  <form method="get" action="{{ url_for('admin.documents') }}" class="row g-3 align-items-end">
+    <div class="col-md-6">
+      <label for="docQ" class="form-label small fw-semibold">Search by Title or Owner</label>
+      <input type="text" id="docQ" name="q" class="form-control" value="{{ q }}" placeholder="PDF title, owner email, or username..." maxlength="120">
+    </div>
+    <div class="col-md-4">
+      <label for="docSubject" class="form-label small fw-semibold">Subject</label>
+      <select id="docSubject" name="subject" class="form-select">
+        <option value="">All Subjects</option>
+        {% for s in subjects %}
+          <option value="{{ s }}" {% if subject == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-primary rounded-pill flex-grow-1"><i class="bi bi-search"></i></button>
+      {% if q or subject %}<a href="{{ url_for('admin.documents') }}" class="btn btn-outline-secondary rounded-pill px-3"><i class="bi bi-x"></i></a>{% endif %}
+    </div>
+  </form>
+</div>
+
+<div class="sm-card p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold mb-0">Documents <span class="badge text-bg-primary rounded-pill ms-1">{{ pagination.total }}</span></h5>
+    <span class="small text-muted">Moderation downloads are logged in the audit trail.</span>
+  </div>
+
+  {% if documents %}
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead class="table-light">
+          <tr>
+            <th class="small text-muted">Document</th>
+            <th class="small text-muted">Owner</th>
+            <th class="small text-muted">Subject</th>
+            <th class="small text-muted">Details</th>
+            <th class="small text-muted">Uploaded</th>
+            <th class="small text-muted text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in documents %}
+            <tr>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="stat-icon icon-tint-rose flex-shrink-0" style="width:38px;height:38px;font-size:1rem"><i class="bi bi-file-earmark-pdf-fill"></i></span>
+                  <div>
+                    <div class="fw-semibold small">{{ d.title }}</div>
+                    <div class="text-muted" style="font-size:0.74rem">{{ d.original_filename }}</div>
+                  </div>
+                </div>
+              </td>
+              <td class="small">
+                <a href="{{ url_for('admin.student_detail', user_id=d.user_id) }}" class="fw-semibold text-decoration-none">{{ d.owner_name }}</a>
+                <div class="text-muted" style="font-size:0.74rem">{{ d.owner_email }}</div>
+              </td>
+              <td><span class="type-pill pill-indigo">{{ d.subject }}</span></td>
+              <td class="small text-muted">{{ d.page_count }} pages &middot; {{ d.file_size|filesize }}</td>
+              <td class="small text-muted">{{ d.uploaded_at|datefmt }}</td>
+              <td>
+                <div class="d-flex justify-content-end gap-2">
+                  <a href="{{ url_for('admin.download_document', doc_id=d.id) }}" class="btn btn-sm btn-outline-primary rounded-pill px-3" title="Download PDF"><i class="bi bi-download me-1"></i>PDF</a>
+                  <form method="post" action="{{ url_for('admin.delete_document', doc_id=d.id) }}" data-confirm="Delete '{{ d.title }}' uploaded by {{ d.owner_name }}? This removes the file permanently." class="m-0">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle" title="Delete document"><i class="bi bi-trash"></i></button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {{ render_pagination(pagination) }}
+  {% else %}
+    <div class="text-center py-5">
+      <i class="bi bi-folder2-open display-3 text-muted opacity-50 d-block mb-3"></i>
+      <h5 class="fw-bold">No documents found</h5>
+      <p class="small text-muted">No PDFs match your current search filters.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

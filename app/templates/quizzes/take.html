@@ -1,0 +1,115 @@
+{% extends "layouts/app.html" %}
+
+{% block title %}Taking Quiz: {{ quiz.title }} – StudyMate{% endblock %}
+{% block page_title %}{{ quiz.title|truncate(50) }}{% endblock %}
+{% block page_subtitle %}Focus mode: answer all questions before the timer ends{% endblock %}
+
+{% block body_attrs %}data-activity-type="quiz"{% endblock %}
+
+{% block head %}
+<style>
+  /* Focus mode: keep quiz distraction-free */
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <!-- Questions Column -->
+  <div class="col-lg-8 col-xl-9">
+    <!-- Sticky Quiz Status Bar -->
+    <div class="sm-card p-3 mb-4 sticky-top no-print" style="top:80px;z-index:10">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="d-flex align-items-center gap-3">
+          <div id="quizTimerBox" class="timer-pill">
+            <i class="bi bi-stopwatch me-2"></i><span id="quizTimerText">--:--</span>
+          </div>
+          <div class="d-none d-sm-block small">
+            <div><strong><span data-answered-count>0</span></strong> / {{ quiz_config.total_questions }} answered</div>
+            <div class="text-muted"><span data-unanswered-count>{{ quiz_config.total_questions }}</span> remaining</div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-gradient rounded-pill px-4" data-auto-submit-quiz>
+          <i class="bi bi-check2-circle me-1"></i>Submit Quiz
+        </button>
+      </div>
+      <div class="progress mt-2" style="height:5px" id="quizProgressBarOuter">
+        <div class="progress-bar bg-gradient-brand" id="quizAnsweredProgress" style="width:0%"></div>
+      </div>
+    </div>
+
+    <form method="post" action="{{ url_for('quizzes.submit', attempt_id=attempt.id) }}" id="quizForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      {% for q in questions %}
+        <div class="sm-card quiz-question-card p-4 p-md-4 mb-4" id="question-card-{{ q.id }}" data-question-id="{{ q.id }}">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="badge text-bg-primary rounded-pill px-3 py-2">Question {{ loop.index }} of {{ questions|length }}</span>
+            <span class="badge text-bg-light border text-muted">{{ q.marks }} mark{{ 's' if q.marks != 1 }}</span>
+          </div>
+
+          <div class="fw-semibold fs-5 mb-4" style="line-height:1.5">{{ q.question_text }}</div>
+
+          <div>
+            {% for opt in q.options %}
+              <label class="quiz-option" for="opt_{{ q.id }}_{{ loop.index0 }}">
+                <input type="radio" name="q_{{ q.id }}" value="{{ loop.index0 }}" id="opt_{{ q.id }}_{{ loop.index0 }}">
+                <span class="opt-letter">{{ loop.index0|opt_letter }}</span>
+                <span class="flex-grow-1">{{ opt }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+
+      <div class="sm-card p-4 text-center mb-4">
+        <h5 class="fw-bold mb-2">Finished reviewing your answers?</h5>
+        <p class="small text-muted mb-3">Once submitted, you cannot change your answers. Correct answers and explanations will be shown on the result page.</p>
+        <div class="d-flex flex-wrap justify-content-center gap-3">
+          <button type="button" class="btn btn-outline-secondary rounded-pill px-4" id="quizPrevBtn"><i class="bi bi-arrow-left me-1"></i>Previous</button>
+          <button type="button" class="btn btn-outline-secondary rounded-pill px-4" id="quizNextBtn">Next<i class="bi bi-arrow-right ms-1"></i></button>
+          <button type="submit" class="btn btn-gradient btn-lg rounded-pill px-5 fw-semibold"><i class="bi bi-send-check me-2"></i>Submit &amp; See Results</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Question Palette Sidebar -->
+  <div class="col-lg-4 col-xl-3">
+    <div class="sm-card p-4 sticky-top" style="top:88px">
+      <h6 class="fw-bold mb-3"><i class="bi bi-grid-3x3-gap me-2 text-primary"></i>Question Navigator</h6>
+      <div class="d-flex flex-wrap gap-2 mb-4">
+        {% for q in questions %}
+          <button type="button" class="palette-btn" data-target-question="{{ q.id }}" title="Go to question {{ loop.index }}">{{ loop.index }}</button>
+        {% endfor %}
+      </div>
+      <div class="d-grid gap-2 small text-muted mb-4">
+        <div class="d-flex align-items-center gap-2"><span class="rounded-2 d-inline-block" style="width:14px;height:14px;background:var(--sm-primary)"></span>Answered</div>
+        <div class="d-flex align-items-center gap-2"><span class="rounded-2 border d-inline-block" style="width:14px;height:14px"></span>Not Answered</div>
+      </div>
+      <button type="button" class="btn btn-gradient w-100 rounded-pill py-2" data-auto-submit-quiz><i class="bi bi-check-lg me-1"></i>Submit Quiz</button>
+      <p class="small text-muted text-center mt-3 mb-0" style="font-size:0.74rem"><i class="bi bi-info-circle me-1"></i>Auto-submits when timer hits 00:00</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.QUIZ_CONFIG = {{ quiz_config|tojson }};
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Sync mini progress bar with answered counter
+document.addEventListener('DOMContentLoaded', function () {
+  var bar = document.getElementById('quizAnsweredProgress');
+  if (!bar) return;
+  var obs = new MutationObserver(function () {
+    var el = document.querySelector('[data-answered-count]');
+    var total = window.QUIZ_CONFIG ? window.QUIZ_CONFIG.total_questions : 1;
+    if (el && total) bar.style.width = (parseInt(el.textContent, 10) / total * 100) + '%';
+  });
+  document.querySelectorAll('[data-answered-count]').forEach(function (el) { obs.observe(el, { childList: true, characterData: true, subtree: true }); });
+});
+</script>
+<script src="{{ url_for('static', filename='js/quiz.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,72 @@
+{% extends "layouts/app.html" %}
+{% from "_macros.html" import render_pagination %}
+
+{% block title %}Admin Audit Logs – StudyMate{% endblock %}
+{% block page_title %}Admin Audit Logs{% endblock %}
+{% block page_subtitle %}Tamper-evident trail of every privileged administrative action{% endblock %}
+
+{% block content %}
+<div class="sm-card p-4 mb-4">
+  <form method="get" action="{{ url_for('admin.logs') }}" class="row g-3 align-items-end">
+    <div class="col-md-10">
+      <label for="logQ" class="form-label small fw-semibold">Search Audit Logs</label>
+      <div class="input-group">
+        <span class="input-group-text bg-transparent"><i class="bi bi-search"></i></span>
+        <input type="text" id="logQ" name="q" class="form-control" value="{{ q }}" placeholder="Search by action (e.g. delete_user) or details..." maxlength="100">
+      </div>
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-primary rounded-pill flex-grow-1">Search</button>
+      {% if q %}<a href="{{ url_for('admin.logs') }}" class="btn btn-outline-secondary rounded-pill px-3"><i class="bi bi-x"></i></a>{% endif %}
+    </div>
+  </form>
+</div>
+
+<div class="sm-card p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold mb-0"><i class="bi bi-journal-code text-primary me-2"></i>Audit Trail <span class="badge text-bg-primary rounded-pill ms-1">{{ pagination.total }}</span></h5>
+    <span class="small text-muted">Every moderation, role, password reset, and content change is logged.</span>
+  </div>
+
+  {% if logs %}
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead class="table-light">
+          <tr>
+            <th class="small text-muted">Timestamp</th>
+            <th class="small text-muted">Administrator</th>
+            <th class="small text-muted">Action</th>
+            <th class="small text-muted">Target</th>
+            <th class="small text-muted">Details</th>
+            <th class="small text-muted">IP Address</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+            <tr>
+              <td class="small text-muted text-nowrap">{{ log.created_at|datefmt('%d %b %Y %H:%M:%S') }}</td>
+              <td class="small">
+                <div class="fw-semibold">{{ log.admin_name or 'System / Deleted Admin' }}</div>
+                {% if log.admin_username %}<div class="text-muted">@{{ log.admin_username }}</div>{% endif %}
+              </td>
+              <td><span class="type-pill pill-purple">{{ log.action }}</span></td>
+              <td class="small text-muted">
+                {% if log.target_type %}{{ log.target_type }}{% if log.target_id %} #{{ log.target_id }}{% endif %}{% else %}—{% endif %}
+              </td>
+              <td class="small">{{ log.details or '—' }}</td>
+              <td class="small text-muted font-monospace">{{ log.ip_address or '—' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {{ render_pagination(pagination) }}
+  {% else %}
+    <div class="text-center py-5">
+      <i class="bi bi-shield-check display-3 text-muted opacity-50 d-block mb-3"></i>
+      <h5 class="fw-bold">No audit entries found</h5>
+      <p class="small text-muted">Administrative actions will be recorded here automatically.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

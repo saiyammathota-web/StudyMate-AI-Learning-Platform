@@ -1,0 +1,229 @@
+{% extends "layouts/app.html" %}
+{% from "_macros.html" import avatar_img %}
+
+{% block title %}Admin Dashboard – StudyMate{% endblock %}
+{% block page_title %}Admin Dashboard{% endblock %}
+{% block page_subtitle %}Platform-wide overview of students, content, AI activity, and system health{% endblock %}
+
+{% block content %}
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+  {% set cards = [
+    (stats.total_students, 'Total Students', stats.active_students ~ ' active · ' ~ stats.suspended_students ~ ' suspended', 'bi-people-fill', 'icon-tint-indigo', url_for('admin.students')),
+    (stats.total_documents, 'Uploaded PDFs', (stats.storage_bytes|filesize) ~ ' storage used', 'bi-file-earmark-pdf-fill', 'icon-tint-rose', url_for('admin.documents')),
+    (stats.total_quizzes, 'Quizzes Created', stats.completed_attempts ~ ' attempts completed', 'bi-patch-question-fill', 'icon-tint-emerald', url_for('admin.quizzes')),
+    ((stats.avg_quiz_score)|round(1) ~ '%', 'Platform Avg Score', stats.total_chat_questions ~ ' AI chat questions asked', 'bi-trophy-fill', 'icon-tint-amber', url_for('admin.activity'))
+  ] %}
+  {% for val, label, sub, icon, tint, link in cards %}
+    <div class="col-sm-6 col-xl-3">
+      <a href="{{ link }}" class="text-decoration-none" style="color:inherit">
+        <div class="stat-card sm-card-hover h-100 d-flex align-items-center gap-3">
+          <span class="stat-icon {{ tint }}"><i class="bi {{ icon }}"></i></span>
+          <div class="overflow-hidden">
+            <div class="h4 fw-bold mb-0">{{ val }}</div>
+            <div class="small fw-semibold">{{ label }}</div>
+            <div class="text-muted text-truncate" style="font-size:0.73rem">{{ sub }}</div>
+          </div>
+        </div>
+      </a>
+    </div>
+  {% endfor %}
+</div>
+
+<!-- Secondary quick stats + quick actions -->
+<div class="row g-4 mb-4">
+  <div class="col-xl-8">
+    <div class="sm-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+          <h5 class="fw-bold mb-1">Platform Growth &amp; Activity</h5>
+          <p class="small text-muted mb-0">New user registrations and learning actions over the last 14 days</p>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+          <span class="type-pill pill-indigo">+{{ stats.new_users_week }} users this week</span>
+          <span class="type-pill pill-emerald">{{ stats.actions_today }} actions today</span>
+        </div>
+      </div>
+      <div style="height:280px"><canvas id="adminGrowthChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="sm-card p-4 mb-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-lightning-charge-fill text-warning me-2"></i>Quick Admin Actions</h6>
+      <div class="d-grid gap-2">
+        <a href="{{ url_for('admin.content') }}" class="btn btn-primary btn-sm rounded-pill py-2 text-start px-3"><i class="bi bi-megaphone me-2"></i>Post Announcement</a>
+        <a href="{{ url_for('admin.students') }}" class="btn btn-outline-primary btn-sm rounded-pill py-2 text-start px-3"><i class="bi bi-person-gear me-2"></i>Manage Students</a>
+        <a href="{{ url_for('admin.activity') }}" class="btn btn-outline-primary btn-sm rounded-pill py-2 text-start px-3"><i class="bi bi-activity me-2"></i>Monitor Live Activity</a>
+        <a href="{{ url_for('admin.logs') }}" class="btn btn-outline-secondary btn-sm rounded-pill py-2 text-start px-3"><i class="bi bi-journal-code me-2"></i>Review Audit Logs</a>
+      </div>
+    </div>
+    <div class="sm-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-pie-chart-fill text-purple me-2"></i>Top Subjects</h6>
+      {% if subject_popularity %}
+        <div class="d-flex flex-wrap gap-2">
+          {% for s in subject_popularity %}
+            <a href="{{ url_for('admin.documents', subject=s.subject) }}" class="type-pill pill-indigo text-decoration-none">{{ s.subject }} <span class="badge text-bg-white text-dark ms-1">{{ s.c }}</span></a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">No documents uploaded yet.</p>
+      {% endif %}
+      <hr class="my-3">
+      <div class="row text-center small">
+        <div class="col-4"><div class="fw-bold fs-5">{{ stats.total_notes }}</div><div class="text-muted">Notes</div></div>
+        <div class="col-4"><div class="fw-bold fs-5">{{ stats.total_generated_questions }}</div><div class="text-muted">Questions</div></div>
+        <div class="col-4"><div class="fw-bold fs-5">{{ stats.completed_tasks }}</div><div class="text-muted">Tasks Done</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Content Row: Recent Students, Activity Feeds -->
+<div class="row g-4 mb-4">
+  <div class="col-xl-6">
+    <div class="sm-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0">Recently Registered Students</h5>
+        <a href="{{ url_for('admin.students') }}" class="small fw-semibold text-primary text-decoration-none">View all <i class="bi bi-arrow-right"></i></a>
+      </div>
+      {% if recent_students %}
+        <div class="table-responsive">
+          <table class="table align-middle small mb-0">
+            <thead class="text-muted"><tr><th>Student</th><th>PDFs</th><th>Quizzes</th><th>Status</th><th>Joined</th></tr></thead>
+            <tbody>
+              {% for s in recent_students %}
+                <tr>
+                  <td>
+                    <div class="d-flex align-items-center gap-2">
+                      {{ avatar_img(s, 'avatar-sm') }}
+                      <div class="text-truncate" style="max-width:170px">
+                        <a href="{{ url_for('admin.student_detail', user_id=s.id) }}" class="fw-semibold text-decoration-none d-block text-truncate">{{ s.full_name }}</a>
+                        <span class="text-muted text-truncate d-block" style="font-size:0.74rem">{{ s.email }}</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td>{{ s.doc_count }}</td>
+                  <td>{{ s.quiz_count }}</td>
+                  <td><span class="badge {{ 'text-bg-success' if s.is_active else 'text-bg-danger' }}">{{ 'Active' if s.is_active else 'Suspended' }}</span></td>
+                  <td class="text-muted">{{ s.created_at|timeago }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">No students registered yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-xl-6">
+    <div class="sm-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0">Live Platform Activity</h5>
+        <a href="{{ url_for('admin.activity') }}" class="small fw-semibold text-primary text-decoration-none">Full log <i class="bi bi-arrow-right"></i></a>
+      </div>
+      {% if recent_activities %}
+        <div class="list-group list-group-flush">
+          {% for a in recent_activities %}
+            <div class="list-group-item bg-transparent px-0 py-2 border-0 d-flex align-items-start gap-3">
+              <span class="rounded-circle bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width:32px;height:32px"><i class="bi bi-activity"></i></span>
+              <div class="flex-grow-1 overflow-hidden">
+                <div class="small text-truncate">{{ a.description }}</div>
+                <div class="text-muted" style="font-size:0.73rem">{{ a.full_name or a.username or 'System / Guest' }} &middot; {{ a.created_at|timeago }}</div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">No user activity recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="sm-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0"><i class="bi bi-megaphone text-purple me-2"></i>Recent Announcements</h5>
+        <a href="{{ url_for('admin.content') }}" class="small fw-semibold text-primary text-decoration-none">Manage</a>
+      </div>
+      {% if announcements %}
+        <div class="d-grid gap-3">
+          {% for a in announcements %}
+            <div class="p-3 rounded-4 bg-grad-soft">
+              <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                <span class="fw-bold small">{{ a.title }}</span>
+                <span class="badge {{ 'text-bg-success' if a.is_published else 'text-bg-secondary' }}">{{ 'Published' if a.is_published else 'Draft' }}</span>
+              </div>
+              <p class="small text-muted mb-1 text-truncate-2">{{ a.body }}</p>
+              <div class="text-muted" style="font-size:0.72rem">Audience: {{ a.audience|title }} &middot; {{ a.published_at|datefmt }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">No announcements created yet.</p>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="sm-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0"><i class="bi bi-shield-check text-success me-2"></i>Recent Admin Audit Trail</h5>
+        <a href="{{ url_for('admin.logs') }}" class="small fw-semibold text-primary text-decoration-none">All logs</a>
+      </div>
+      {% if recent_admin_logs %}
+        <div class="d-grid gap-2">
+          {% for log in recent_admin_logs %}
+            <div class="d-flex justify-content-between align-items-center small border-bottom pb-2">
+              <div class="overflow-hidden me-2">
+                <span class="type-pill pill-indigo me-1">{{ log.action }}</span>
+                <span class="text-truncate d-block text-muted mt-1" style="font-size:0.76rem">{{ log.details or '—' }}</span>
+              </div>
+              <span class="text-muted text-nowrap flex-shrink-0" style="font-size:0.74rem">{{ log.admin_name or 'Admin' }}<br>{{ log.created_at|timeago }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">No administrative actions recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+SMCharts.render('adminGrowthChart', function (self) {
+  var opts = self.baseOptions();
+  return {
+    type: 'line',
+    data: {
+      labels: {{ chart_data.labels|tojson }},
+      datasets: [
+        {
+          label: 'New Registrations',
+          data: {{ chart_data.signups|tojson }},
+          borderColor: '#6366f1',
+          backgroundColor: 'rgba(99,102,241,0.12)',
+          fill: true,
+          tension: 0.35
+        },
+        {
+          label: 'Learning Actions',
+          data: {{ chart_data.actions|tojson }},
+          borderColor: '#10b981',
+          backgroundColor: 'rgba(16,185,129,0.08)',
+          fill: true,
+          tension: 0.35
+        }
+      ]
+    },
+    options: opts
+  };
+});
+</script>
+{% endblock %}

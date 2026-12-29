@@ -1,0 +1,441 @@
+{% extends "layouts/app.html" %}
+{% from "_macros.html" import render_pagination %}
+
+{% block title %}Study Planner – StudyMate{% endblock %}
+{% block page_title %}Study Planner{% endblock %}
+{% block page_subtitle %}Organize subjects, exam dates, daily goals, and tasks with smart reminders{% endblock %}
+
+{% block body_attrs %}data-activity-type="planner"{% endblock %}
+
+{% block content %}
+<!-- Stats & Daily Goals -->
+<div class="row g-3 mb-4">
+  <div class="col-md-6 col-xl-3">
+    <div class="stat-card h-100">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <span class="small fw-semibold text-muted"><i class="bi bi-stopwatch text-primary me-1"></i>Today's Study Goal</span>
+        <span class="fw-bold text-primary">{{ today_minutes }} / {{ daily_goal_min }}m</span>
+      </div>
+      <div class="progress mb-2" style="height:10px"><div class="progress-bar bg-gradient-brand" style="width:{{ goal_progress }}%"></div></div>
+      <div class="small text-muted">{{ goal_progress }}% complete &middot; <a href="{{ url_for('settings.index') }}" class="text-decoration-none">Change goal</a></div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl-3">
+    <div class="stat-card h-100">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <span class="small fw-semibold text-muted"><i class="bi bi-check2-circle text-success me-1"></i>Daily Task Goal</span>
+        <span class="fw-bold text-success">{{ counts.done_today }} / {{ daily_goal_tasks }}</span>
+      </div>
+      <div class="progress mb-2" style="height:10px"><div class="progress-bar bg-success" style="width:{{ task_goal_progress }}%"></div></div>
+      <div class="small text-muted">{{ task_goal_progress }}% complete &middot; {{ counts.completed }} done overall</div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl-3">
+    <div class="stat-card h-100">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <span class="small fw-semibold text-muted"><i class="bi bi-hourglass-split text-warning me-1"></i>Pending / Overdue</span>
+        <span class="fw-bold">{{ counts.pending }}</span>
+      </div>
+      <div class="d-flex align-items-center gap-2 mt-3">
+        <span class="type-pill pill-amber">{{ counts.due_today }} due today</span>
+        <span class="type-pill pill-rose">{{ counts.overdue }} overdue</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6 col-xl-3">
+    <div class="stat-card h-100">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <span class="small fw-semibold text-muted"><i class="bi bi-pie-chart text-purple me-1"></i>Overall Completion</span>
+        <span class="fw-bold">{{ counts.completion_pct }}%</span>
+      </div>
+      <div class="progress mb-2" style="height:10px"><div class="progress-bar bg-success" style="width:{{ counts.completion_pct }}%"></div></div>
+      <div class="small text-muted">{{ counts.completed }} of {{ counts.total }} tasks completed</div>
+    </div>
+  </div>
+</div>
+
+<!-- 7-day strip -->
+<div class="sm-card p-3 mb-4">
+  <div class="row g-2 align-items-center">
+    <div class="col-auto d-none d-lg-block pe-3">
+      <span class="small fw-bold text-muted">Next 7 Days</span>
+    </div>
+    {% for d in week_strip %}
+      <div class="col">
+        <a href="{{ url_for('planner.index', view='today' if d.is_today else 'upcoming') }}" class="text-decoration-none" style="color:inherit">
+          <div class="week-day-card {% if d.is_today %}is-today{% endif %}">
+            <div class="small fw-semibold">{{ d.label }}</div>
+            <div class="h5 fw-bold mb-0">{{ d.day }}</div>
+            <div style="font-size:0.7rem" class="mt-1">{{ d.count }} task{{ 's' if d.count != 1 }}</div>
+          </div>
+        </a>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Main Tasks Column -->
+  <div class="col-xl-8">
+    <!-- Quick Add Task -->
+    <div class="sm-card p-4 mb-4 border-start border-4 border-primary">
+      <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h5 class="fw-bold mb-0"><i class="bi bi-plus-circle-fill text-primary me-2"></i>Add a Study Task</h5>
+        <div class="d-flex gap-2">
+          <form method="post" action="{{ url_for('planner.send_reminder_email') }}" class="m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-outline-secondary rounded-pill px-3" title="Send reminder digest email (or log to console if SMTP is off)">
+              <i class="bi bi-envelope-paper me-1"></i>Email Reminders
+            </button>
+          </form>
+          <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#addSubjectModal"><i class="bi bi-book me-1"></i>New Subject</button>
+        </div>
+      </div>
+
+      <form method="post" action="{{ url_for('planner.add_task') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-2">
+          <div class="col-md-8">
+            <input type="text" name="title" class="form-control" placeholder="What do you need to study? e.g. Solve 20 integration problems" maxlength="200" required minlength="2">
+          </div>
+          <div class="col-md-4">
+            <select name="subject_id" class="form-select">
+              <option value="">No specific subject</option>
+              {% for s in subjects %}
+                <option value="{{ s.id }}">{{ s.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label small text-muted mb-1">Due Date</label>
+            <input type="date" name="due_date" class="form-control" value="{{ today.isoformat() }}" required>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small text-muted mb-1">Time (opt.)</label>
+            <input type="time" name="due_time" class="form-control">
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label small text-muted mb-1">Type</label>
+            <select name="task_type" class="form-select">
+              <option value="study">Study</option>
+              <option value="daily_goal">Daily Goal</option>
+              <option value="exam_prep">Exam Prep</option>
+              <option value="revision">Revision</option>
+              <option value="assignment">Assignment</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small text-muted mb-1">Priority</label>
+            <select name="priority" class="form-select">
+              <option value="high">High</option>
+              <option value="medium" selected>Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small text-muted mb-1">Minutes</label>
+            <input type="number" name="estimated_minutes" class="form-control" value="60" min="5" max="600">
+          </div>
+          <div class="col-12 d-flex flex-wrap gap-2 align-items-center mt-3">
+            <input type="text" name="description" class="form-control form-control-sm flex-grow-1" style="min-width:200px" placeholder="Notes / chapter reference (optional)" maxlength="2000">
+            <button type="submit" class="btn btn-gradient rounded-pill px-4 btn-sm py-2 fw-semibold"><i class="bi bi-plus-lg me-1"></i>Add Task</button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <!-- Filter Toolbar -->
+    <div class="sm-card p-3 mb-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex flex-wrap gap-1">
+          {% set tabs = [('all', 'All'), ('today', 'Due Today'), ('pending', 'Pending'), ('completed', 'Completed'), ('upcoming', 'Upcoming'), ('overdue', 'Overdue')] %}
+          {% for key, label in tabs %}
+            <a href="{{ url_for('planner.index', view=key, subject_id=subject_filter or None) }}" class="btn btn-sm {% if view_filter == key %}btn-primary{% else %}btn-outline-secondary border-0{% endif %} rounded-pill px-3">{{ label }}</a>
+          {% endfor %}
+        </div>
+        {% if subject_filter %}
+          <a href="{{ url_for('planner.index', view=view_filter) }}" class="btn btn-sm btn-light rounded-pill"><i class="bi bi-x me-1"></i>Subject filter active</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Task List -->
+    {% if tasks %}
+      <div class="d-grid gap-3">
+        {% for t in tasks %}
+          <div class="sm-card p-4 task-row {% if t.status == 'completed' %}task-item-done opacity-75{% endif %}" id="task-{{ t.id }}">
+            <div class="d-flex align-items-start gap-3">
+              <form method="post" action="{{ url_for('planner.toggle_task', task_id=t.id) }}" class="m-0 pt-1">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="status" value="{{ 'pending' if t.status == 'completed' else 'completed' }}">
+                <button type="submit" class="btn btn-link p-0 border-0" title="{{ 'Mark as pending' if t.status == 'completed' else 'Mark as completed' }}" aria-label="Toggle task completion">
+                  <i class="bi {{ 'bi-check-circle-fill text-success fs-3' if t.status == 'completed' else 'bi-circle fs-3 text-muted' }}"></i>
+                </button>
+              </form>
+
+              <div class="flex-grow-1 overflow-hidden">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                  <h6 class="fw-bold mb-0 task-title">{{ t.title }}</h6>
+                  {% if t.priority == 'high' %}
+                    <span class="type-pill pill-rose">High Priority</span>
+                  {% elif t.priority == 'low' %}
+                    <span class="type-pill pill-emerald">Low</span>
+                  {% else %}
+                    <span class="type-pill pill-amber">Medium</span>
+                  {% endif %}
+                  {% if t.status == 'in_progress' %}<span class="type-pill pill-sky">In Progress</span>{% endif %}
+                </div>
+
+                {% if t.description %}<p class="small text-muted mb-2">{{ t.description }}</p>{% endif %}
+
+                <div class="d-flex flex-wrap align-items-center gap-3 small text-muted" style="font-size:0.8rem">
+                  <span>
+                    <span class="subject-dot me-1" style="background:{{ t.subject_color or '#94a3b8' }}"></span>{{ t.subject_name or 'General' }}
+                  </span>
+                  <span>
+                    <i class="bi bi-calendar-event me-1"></i>
+                    {% if t.due_date == today and t.status != 'completed' %}
+                      <strong class="text-primary">Due Today</strong>
+                    {% elif t.due_date < today and t.status != 'completed' %}
+                      <strong class="text-danger">Overdue &middot; {{ t.due_date|datefmt }}</strong>
+                    {% else %}
+                      {{ t.due_date|datefmt }}
+                    {% endif %}
+                  </span>
+                  {% if t.due_time %}<span><i class="bi bi-clock me-1"></i>{{ t.due_time|timefmt }}</span>{% endif %}
+                  <span><i class="bi bi-hourglass me-1"></i>{{ t.estimated_minutes }} min</span>
+                  <span class="text-capitalize"><i class="bi bi-tag me-1"></i>{{ t.task_type.replace('_', ' ') }}</span>
+                </div>
+              </div>
+
+              <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-circle" data-bs-toggle="modal" data-bs-target="#editTaskModal{{ t.id }}" title="Edit task"><i class="bi bi-pencil"></i></button>
+                <form method="post" action="{{ url_for('planner.delete_task', task_id=t.id) }}" data-confirm="Delete task '{{ t.title }}'?" class="m-0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle" title="Delete task"><i class="bi bi-trash"></i></button>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <!-- Edit Task Modal -->
+          <div class="modal fade" id="editTaskModal{{ t.id }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+              <div class="modal-content border-0 rounded-4">
+                <form method="post" action="{{ url_for('planner.update_task', task_id=t.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <div class="modal-header border-0 pb-0">
+                    <h5 class="modal-title fw-bold">Edit Task</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                  </div>
+                  <div class="modal-body row g-3">
+                    <div class="col-12">
+                      <label class="form-label small fw-semibold">Title</label>
+                      <input type="text" name="title" class="form-control" value="{{ t.title }}" maxlength="200" required>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label small fw-semibold">Subject</label>
+                      <select name="subject_id" class="form-select">
+                        <option value="">None</option>
+                        {% for s in subjects %}
+                          <option value="{{ s.id }}" {% if t.subject_id == s.id %}selected{% endif %}>{{ s.name }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div class="col-md-6 d-flex align-items-end">
+                      <div class="small text-muted pb-2"><i class="bi bi-info-circle me-1"></i>Current status: <strong class="text-capitalize">{{ t.status.replace('_', ' ') }}</strong>. Use the circle button on the card to toggle completion.</div>
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label small fw-semibold">Due Date</label>
+                      <input type="date" name="due_date" class="form-control" value="{{ t.due_date.isoformat() }}" required>
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label small fw-semibold">Time</label>
+                      <input type="time" name="due_time" class="form-control" value="{{ t.due_time|timefmt('%H:%M') if t.due_time else '' }}">
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label small fw-semibold">Est. Minutes</label>
+                      <input type="number" name="estimated_minutes" class="form-control" value="{{ t.estimated_minutes }}" min="5" max="600">
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label small fw-semibold">Type</label>
+                      <select name="task_type" class="form-select">
+                        {% for tt in task_types|sort %}
+                          <option value="{{ tt }}" {% if t.task_type == tt %}selected{% endif %}>{{ tt.replace('_', ' ')|title }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label small fw-semibold">Priority</label>
+                      <select name="priority" class="form-select">
+                        {% for pr in ('low', 'medium', 'high') %}
+                          <option value="{{ pr }}" {% if t.priority == pr %}selected{% endif %}>{{ pr|title }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div class="col-12">
+                      <label class="form-label small fw-semibold">Description</label>
+                      <textarea name="description" class="form-control" rows="2" maxlength="2000">{{ t.description or '' }}</textarea>
+                    </div>
+                  </div>
+                  <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-gradient rounded-pill px-4">Save Changes</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="sm-card p-5 text-center">
+        <i class="bi bi-calendar2-check display-4 text-primary d-block mb-3 opacity-75"></i>
+        <h5 class="fw-bold">No tasks in this view</h5>
+        <p class="small text-muted mb-3">Add a study task above or switch to another filter tab.</p>
+        {% if view_filter != 'all' %}<a href="{{ url_for('planner.index') }}" class="btn btn-outline-primary rounded-pill btn-sm px-4">Show All Tasks</a>{% endif %}
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Right Column: Subjects & Exams -->
+  <div class="col-xl-4">
+    <!-- Upcoming Exams -->
+    <div class="sm-card p-4 mb-4">
+      <h5 class="fw-bold mb-3"><i class="bi bi-mortarboard-fill text-danger me-2"></i>Upcoming Exams</h5>
+      {% if upcoming_exams %}
+        <div class="d-grid gap-3">
+          {% for ex in upcoming_exams %}
+            <div class="p-3 rounded-4 border-start border-4" style="border-color:{{ ex.color }} !important;background:rgba(148,163,184,0.05)">
+              <div class="d-flex justify-content-between align-items-center">
+                <div class="fw-bold">{{ ex.name }}</div>
+                {% if ex.days_left == 0 %}
+                  <span class="badge text-bg-danger">Today!</span>
+                {% elif ex.days_left <= 7 %}
+                  <span class="badge text-bg-warning text-dark">{{ ex.days_left }} days left</span>
+                {% else %}
+                  <span class="badge text-bg-light border text-muted">{{ ex.days_left }} days</span>
+                {% endif %}
+              </div>
+              <div class="small text-muted mt-1"><i class="bi bi-calendar3 me-1"></i>{{ ex.exam_date|datefmt('%A, %d %B %Y') }}</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">No upcoming exams set. Add a subject with an exam date to get countdown reminders.</p>
+      {% endif %}
+    </div>
+
+    <!-- Subjects Management -->
+    <div class="sm-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0"><i class="bi bi-journal-bookmark-fill text-primary me-2"></i>Subjects</h5>
+        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#addSubjectModal"><i class="bi bi-plus me-1"></i>Add</button>
+      </div>
+
+      {% if subjects %}
+        <div class="d-grid gap-3">
+          {% for s in subjects %}
+            <div class="p-3 rounded-4 border" style="border-color:rgba(148,163,184,0.2) !important">
+              <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                <div class="d-flex align-items-center gap-2 overflow-hidden">
+                  <span class="subject-dot flex-shrink-0" style="background:{{ s.color }};width:12px;height:12px"></span>
+                  <a href="{{ url_for('planner.index', subject_id=s.id) }}" class="fw-bold small text-decoration-none text-truncate" style="color:var(--sm-text)">{{ s.name }}</a>
+                </div>
+                <div class="d-flex gap-1">
+                  <button type="button" class="btn btn-sm btn-link text-muted p-1" data-bs-toggle="modal" data-bs-target="#editSubjectModal{{ s.id }}" title="Edit subject"><i class="bi bi-pencil-square"></i></button>
+                  <form method="post" action="{{ url_for('planner.delete_subject', subject_id=s.id) }}" data-confirm="Remove subject '{{ s.name }}'? Tasks under it will be kept." class="m-0">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-link text-danger p-1" title="Delete subject"><i class="bi bi-trash"></i></button>
+                  </form>
+                </div>
+              </div>
+              <div class="d-flex justify-content-between small text-muted" style="font-size:0.78rem">
+                <span>{{ s.done_count }} done / {{ s.pending_count }} pending</span>
+                {% if s.target_hours %}<span>Target: {{ s.target_hours }}h</span>{% endif %}
+              </div>
+              {% if s.exam_date %}
+                <div class="small text-danger mt-1" style="font-size:0.76rem"><i class="bi bi-mortarboard me-1"></i>Exam: {{ s.exam_date|datefmt }}</div>
+              {% endif %}
+            </div>
+
+            <!-- Edit Subject Modal -->
+            <div class="modal fade" id="editSubjectModal{{ s.id }}" tabindex="-1" aria-hidden="true">
+              <div class="modal-dialog modal-dialog-centered modal-sm">
+                <div class="modal-content border-0 rounded-4">
+                  <form method="post" action="{{ url_for('planner.update_subject', subject_id=s.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="modal-header border-0 pb-0">
+                      <h6 class="modal-title fw-bold">Edit Subject</h6>
+                      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body d-grid gap-3">
+                      <div>
+                        <label class="form-label small fw-semibold">Name</label>
+                        <input type="text" name="name" class="form-control" value="{{ s.name }}" maxlength="120" required>
+                      </div>
+                      <div>
+                        <label class="form-label small fw-semibold">Color</label>
+                        <input type="color" name="color" class="form-control form-control-color w-100" value="{{ s.color }}">
+                      </div>
+                      <div>
+                        <label class="form-label small fw-semibold">Exam Date (leave blank to clear)</label>
+                        <input type="date" name="exam_date" class="form-control" value="{{ s.exam_date.isoformat() if s.exam_date else '' }}">
+                      </div>
+                      <div>
+                        <label class="form-label small fw-semibold">Target Study Hours</label>
+                        <input type="number" step="0.5" min="0" max="1000" name="target_hours" class="form-control" value="{{ s.target_hours or 0 }}">
+                      </div>
+                    </div>
+                    <div class="modal-footer border-0 pt-0">
+                      <button type="submit" class="btn btn-primary btn-sm rounded-pill px-4 w-100">Save Subject</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-muted text-center py-3 mb-0">No subjects added yet. Add your semester subjects to organize tasks and track exam dates.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Add Subject Modal -->
+<div class="modal fade" id="addSubjectModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content border-0 rounded-4">
+      <form method="post" action="{{ url_for('planner.add_subject') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header border-0 pb-0">
+          <h6 class="modal-title fw-bold">Add New Subject</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body d-grid gap-3">
+          <div>
+            <label for="newSubjName" class="form-label small fw-semibold">Subject Name *</label>
+            <input type="text" id="newSubjName" name="name" class="form-control" placeholder="e.g. Organic Chemistry" maxlength="120" required minlength="2">
+          </div>
+          <div>
+            <label for="newSubjColor" class="form-label small fw-semibold">Color Label</label>
+            <input type="color" id="newSubjColor" name="color" class="form-control form-control-color w-100" value="#4f46e5">
+          </div>
+          <div>
+            <label for="newSubjExam" class="form-label small fw-semibold">Exam Date <span class="text-muted fw-normal">(optional)</span></label>
+            <input type="date" id="newSubjExam" name="exam_date" class="form-control">
+          </div>
+          <div>
+            <label for="newSubjHours" class="form-label small fw-semibold">Target Study Hours <span class="text-muted fw-normal">(optional)</span></label>
+            <input type="number" id="newSubjHours" step="0.5" min="0" max="1000" name="target_hours" class="form-control" value="20">
+          </div>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="submit" class="btn btn-gradient btn-sm rounded-pill px-4 w-100">Add Subject</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

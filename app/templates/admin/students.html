@@ -1,0 +1,116 @@
+{% extends "layouts/app.html" %}
+{% from "_macros.html" import render_pagination, avatar_img %}
+
+{% block title %}Manage Students – Admin – StudyMate{% endblock %}
+{% block page_title %}Students Management{% endblock %}
+{% block page_subtitle %}Search accounts, monitor engagement, suspend or activate users, and manage roles{% endblock %}
+
+{% block content %}
+<!-- Search & Filter -->
+<div class="sm-card p-4 mb-4">
+  <form method="get" action="{{ url_for('admin.students') }}" class="row g-3 align-items-end">
+    <div class="col-md-6">
+      <label for="studentQ" class="form-label small fw-semibold">Search Students</label>
+      <div class="input-group">
+        <span class="input-group-text bg-transparent"><i class="bi bi-search"></i></span>
+        <input type="text" id="studentQ" name="q" class="form-control" value="{{ q }}" placeholder="Name, email, or username..." maxlength="120">
+      </div>
+    </div>
+    <div class="col-md-3">
+      <label for="studentStatus" class="form-label small fw-semibold">Account Status</label>
+      <select id="studentStatus" name="status" class="form-select">
+        <option value="" {% if status == '' %}selected{% endif %}>All Statuses</option>
+        <option value="active" {% if status == 'active' %}selected{% endif %}>Active Only</option>
+        <option value="suspended" {% if status == 'suspended' %}selected{% endif %}>Suspended Only</option>
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-primary rounded-pill px-4 flex-grow-1"><i class="bi bi-funnel me-1"></i>Filter</button>
+      {% if q or status %}<a href="{{ url_for('admin.students') }}" class="btn btn-outline-secondary rounded-pill px-3" title="Clear filters"><i class="bi bi-x-lg"></i></a>{% endif %}
+    </div>
+  </form>
+</div>
+
+<div class="sm-card p-4">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h5 class="fw-bold mb-0">Student Accounts <span class="badge text-bg-primary rounded-pill ms-1">{{ pagination.total }}</span></h5>
+    <span class="small text-muted">Page {{ pagination.page }} of {{ [1, pagination.pages]|max }}</span>
+  </div>
+
+  {% if users %}
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead class="table-light">
+          <tr>
+            <th class="small text-muted">Student</th>
+            <th class="small text-muted d-none d-xl-table-cell">Institution / Course</th>
+            <th class="small text-muted">Activity</th>
+            <th class="small text-muted">Status</th>
+            <th class="small text-muted">Joined</th>
+            <th class="small text-muted text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+            <tr>
+              <td>
+                <div class="d-flex align-items-center gap-3">
+                  {{ avatar_img(u) }}
+                  <div>
+                    <a href="{{ url_for('admin.student_detail', user_id=u.id) }}" class="fw-bold text-decoration-none" style="color:var(--sm-text)">{{ u.full_name }}</a>
+                    <div class="small text-muted">{{ u.email }}</div>
+                    <div class="text-muted" style="font-size:0.73rem">@{{ u.username }}</div>
+                  </div>
+                </div>
+              </td>
+              <td class="small d-none d-xl-table-cell">
+                <div class="text-truncate" style="max-width:200px">{{ u.college or '—' }}</div>
+                <div class="text-muted text-truncate" style="max-width:200px">{{ u.course or '' }} {% if u.semester %}(Sem {{ u.semester }}){% endif %}</div>
+              </td>
+              <td class="small">
+                <div><i class="bi bi-file-earmark-pdf text-danger me-1"></i>{{ u.doc_count }} PDFs</div>
+                <div class="text-muted"><i class="bi bi-patch-question text-primary me-1"></i>{{ u.quiz_count }} quizzes {% if u.quiz_count %}({{ u.avg_score|round|int }}% avg){% endif %}</div>
+              </td>
+              <td>
+                {% if u.is_active %}
+                  <span class="type-pill pill-emerald"><i class="bi bi-check-circle-fill me-1"></i>Active</span>
+                {% else %}
+                  <span class="type-pill pill-rose"><i class="bi bi-slash-circle-fill me-1"></i>Suspended</span>
+                {% endif %}
+              </td>
+              <td class="small text-muted">
+                {{ u.created_at|datefmt }}
+                <div style="font-size:0.73rem">Login: {{ u.last_login_at|timeago if u.last_login_at else 'never' }}</div>
+              </td>
+              <td>
+                <div class="d-flex justify-content-end align-items-center gap-1 flex-wrap">
+                  <a href="{{ url_for('admin.student_detail', user_id=u.id) }}" class="btn btn-sm btn-outline-primary rounded-pill px-3" title="View full profile">Details</a>
+                  <form method="post" action="{{ url_for('admin.toggle_student_status', user_id=u.id) }}" class="m-0" {% if not u.is_active %}data-confirm="Reactivate {{ u.full_name }}'s account?"{% else %}data-confirm="Suspend {{ u.full_name }}? They will be immediately logged out."{% endif %}>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="is_active" value="{{ '0' if u.is_active else '1' }}">
+                    <button type="submit" class="btn btn-sm {{ 'btn-outline-warning' if u.is_active else 'btn-outline-success' }} rounded-circle" title="{{ 'Suspend account' if u.is_active else 'Activate account' }}">
+                      <i class="bi {{ 'bi-pause-circle' if u.is_active else 'bi-play-circle' }}"></i>
+                    </button>
+                  </form>
+                  <form method="post" action="{{ url_for('admin.delete_student', user_id=u.id) }}" class="m-0" data-confirm="PERMANENTLY delete {{ u.full_name }} and all their PDFs, notes, quizzes and history? This cannot be undone.">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle" title="Delete account"><i class="bi bi-trash"></i></button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {{ render_pagination(pagination) }}
+  {% else %}
+    <div class="text-center py-5">
+      <i class="bi bi-people display-3 text-muted opacity-50 d-block mb-3"></i>
+      <h5 class="fw-bold">No students found</h5>
+      <p class="small text-muted">Try adjusting your search query or status filter.</p>
+      <a href="{{ url_for('admin.students') }}" class="btn btn-sm btn-outline-primary rounded-pill px-4">Reset Filters</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,84 @@
+{% extends "layouts/app.html" %}
+{% from "_macros.html" import render_pagination %}
+
+{% block title %}Notifications – StudyMate{% endblock %}
+{% block page_title %}Notifications{% endblock %}
+{% block page_subtitle %}Stay on top of study reminders, exam alerts, quiz updates, and announcements{% endblock %}
+
+{% block content %}
+{% set type_meta = {
+  'reminder': ('bi-alarm-fill', 'pill-amber'),
+  'exam': ('bi-mortarboard-fill', 'pill-rose'),
+  'quiz': ('bi-patch-question-fill', 'pill-indigo'),
+  'system': ('bi-megaphone-fill', 'pill-purple'),
+  'info': ('bi-info-circle-fill', 'pill-sky'),
+  'success': ('bi-check-circle-fill', 'pill-emerald')
+} %}
+
+<div class="sm-card p-3 p-md-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div class="d-flex flex-wrap gap-1">
+      {% set filters = [('all', 'All'), ('unread', 'Unread'), ('reminder', 'Reminders'), ('quiz', 'Quizzes'), ('exam', 'Exams'), ('system', 'Announcements'), ('info', 'Info')] %}
+      {% for key, label in filters %}
+        <a href="{{ url_for('settings.notifications', filter=key) }}" class="btn btn-sm {% if filter_mode == key %}btn-primary{% else %}btn-outline-secondary border-0{% endif %} rounded-pill px-3">{{ label }}</a>
+      {% endfor %}
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <form method="post" action="{{ url_for('settings.mark_all_notifications_read') }}" class="m-0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-3"><i class="bi bi-check2-all me-1"></i>Mark All Read</button>
+      </form>
+      {% if notifications %}
+        <form method="post" action="{{ url_for('settings.clear_notifications') }}" data-confirm="Clear your entire notification history?" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3"><i class="bi bi-trash me-1"></i>Clear All</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if notifications %}
+    <div class="d-grid gap-3">
+      {% for n in notifications %}
+        {% set meta = type_meta.get(n.type, ('bi-bell-fill', 'pill-indigo')) %}
+        <div class="p-3 p-md-4 rounded-4 border d-flex align-items-start gap-3 {% if not n.is_read %}border-primary{% endif %}" style="border-color:{% if not n.is_read %}rgba(79,70,229,0.35){% else %}rgba(148,163,184,0.18){% endif %} !important;{% if not n.is_read %}background:rgba(79,70,229,0.04){% endif %}">
+          <span class="type-pill {{ meta[1] }} flex-shrink-0" style="width:42px;height:42px;padding:0;font-size:1.1rem"><i class="bi {{ meta[0] }}"></i></span>
+          <div class="flex-grow-1 overflow-hidden">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+              <h6 class="fw-bold mb-0">{{ n.title }}</h6>
+              {% if not n.is_read %}<span class="badge text-bg-primary rounded-pill" style="font-size:0.62rem">NEW</span>{% endif %}
+              <span class="text-muted ms-auto small">{{ n.created_at|timeago }}</span>
+            </div>
+            <p class="small text-muted mb-2" style="white-space:pre-line">{{ n.message }}</p>
+            <div class="d-flex flex-wrap gap-3 small">
+              {% if n.link_url %}
+                <form method="post" action="{{ url_for('settings.mark_notification_read', notif_id=n.id) }}" class="m-0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-link btn-sm p-0 text-decoration-none fw-semibold text-primary">Open &amp; mark read <i class="bi bi-arrow-right"></i></button>
+                </form>
+              {% elif not n.is_read %}
+                <form method="post" action="{{ url_for('settings.mark_notification_read', notif_id=n.id) }}" class="m-0">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-link btn-sm p-0 text-decoration-none text-primary">Mark as read</button>
+                </form>
+              {% endif %}
+              <form method="post" action="{{ url_for('settings.delete_notification', notif_id=n.id) }}" class="m-0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-link btn-sm p-0 text-decoration-none text-danger">Remove</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    {{ render_pagination(pagination) }}
+  {% else %}
+    <div class="text-center py-5">
+      <i class="bi bi-bell-slash display-3 text-muted d-block mb-3 opacity-50"></i>
+      <h5 class="fw-bold">No notifications here</h5>
+      <p class="small text-muted mb-3">You're all caught up! Study reminders and quiz updates will appear here.</p>
+      {% if filter_mode != 'all' %}<a href="{{ url_for('settings.notifications') }}" class="btn btn-sm btn-outline-primary rounded-pill px-4">Show All</a>{% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

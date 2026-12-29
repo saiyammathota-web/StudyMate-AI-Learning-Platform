@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light" data-server-theme="{{ user_settings.theme if user_settings else 'light' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="description" content="StudyMate – AI-Powered Smart Learning Platform. Upload PDFs, chat with your study material, generate notes, questions, quizzes, and track your progress.">
+  <title>{% block title %}StudyMate – AI-Powered Smart Learning{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/favicon.svg') }}">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("sm_theme") || document.documentElement.getAttribute("data-server-theme") || "light";
+        var r = t === "system" ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : t;
+        document.documentElement.setAttribute("data-bs-theme", r);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/css/bootstrap-icons.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body {% if g.user %}data-authenticated="1" data-theme-api="{{ url_for('settings.api_theme') }}" data-heartbeat-url="{{ url_for('api.heartbeat') }}"{% endif %} {% block body_attrs %}{% endblock %}>
+  {% block body %}{% endblock %}
+  <script src="{{ url_for('static', filename='vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

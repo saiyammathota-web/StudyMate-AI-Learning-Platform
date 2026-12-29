@@ -1,0 +1,164 @@
+{% extends "layouts/public.html" %}
+
+{% block title %}StudyMate – AI-Powered Smart Learning Platform{% endblock %}
+
+{% block content %}
+<section class="hero-section py-5">
+  <div class="container py-lg-5">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6 animate-fade-up">
+        <div class="hero-badge mb-4"><i class="bi bi-stars"></i> Powered by Google Gemini AI</div>
+        <h1 class="display-3 fw-bold lh-sm mb-4">Turn any PDF into your <span class="text-gradient">personal AI tutor.</span></h1>
+        <p class="lead text-muted mb-4 pe-lg-4">StudyMate transforms textbooks, lecture slides, and notes into interactive chats, structured study notes, custom practice questions, and timed quizzes — all grounded in your material.</p>
+        <div class="d-flex flex-wrap gap-3 mb-5">
+          {% if g.user %}
+            <a href="{{ url_for('dashboard.index') }}" class="btn btn-gradient btn-lg rounded-pill px-4">Open My Dashboard <i class="bi bi-arrow-right ms-2"></i></a>
+          {% else %}
+            <a href="{{ url_for('auth.register') }}" class="btn btn-gradient btn-lg rounded-pill px-4"><i class="bi bi-rocket-takeoff me-2"></i>Start Learning Free</a>
+            <a href="{{ url_for('auth.login') }}" class="btn btn-outline-primary btn-lg rounded-pill px-4">Log In</a>
+          {% endif %}
+        </div>
+        <div class="row g-3">
+          <div class="col-4">
+            <div class="h4 fw-bold mb-0">{{ platform_stats.pdfs or 0 }}+</div>
+            <div class="small text-muted">PDFs Studied</div>
+          </div>
+          <div class="col-4">
+            <div class="h4 fw-bold mb-0">{{ platform_stats.questions or 0 }}+</div>
+            <div class="small text-muted">Questions Answered</div>
+          </div>
+          <div class="col-4">
+            <div class="h4 fw-bold mb-0">{{ platform_stats.quizzes or 0 }}+</div>
+            <div class="small text-muted">Quizzes Completed</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-6 animate-fade-up stagger-2">
+        <div class="hero-mockup p-4 p-md-4 animate-float">
+          <div class="d-flex align-items-center justify-content-between mb-3 pb-3 border-bottom">
+            <div class="d-flex align-items-center gap-2">
+              <span class="stat-icon icon-tint-indigo rounded-3" style="width:38px;height:38px;font-size:1rem"><i class="bi bi-file-earmark-pdf-fill"></i></span>
+              <div>
+                <div class="fw-bold small">Biology_Chapter4_Photosynthesis.pdf</div>
+                <div class="text-muted" style="font-size:0.72rem">28 pages &middot; Indexed &amp; ready</div>
+              </div>
+            </div>
+            <span class="badge text-bg-success rounded-pill"><i class="bi bi-check2 me-1"></i>Ready</span>
+          </div>
+          <div class="msg-row user mb-3">
+            <div class="msg-bubble ms-auto" style="max-width:85%;font-size:0.88rem">Explain the difference between light-dependent reactions and the Calvin cycle.</div>
+          </div>
+          <div class="msg-row assistant">
+            <div class="msg-bubble shadow-none w-100" style="font-size:0.88rem">
+              <div class="md-body">
+                <p class="mb-2 fw-semibold text-primary">Great question! Here is how they compare:</p>
+                <ul class="mb-2 ps-3">
+                  <li><strong>Light-dependent reactions</strong> occur in the <em>thylakoid membranes</em> and capture sunlight to produce ATP and NADPH while splitting water. <span class="badge text-bg-light border">Page 12</span></li>
+                  <li><strong>The Calvin cycle</strong> takes place in the <em>stroma</em>, using ATP and NADPH to fix CO<sub>2</sub> into sugar via RuBisCO. <span class="badge text-bg-light border">Page 14</span></li>
+                </ul>
+              </div>
+              <div class="d-flex flex-wrap gap-1 mt-2">
+                <span class="source-chip"><i class="bi bi-file-earmark-pdf"></i>Page 12</span>
+                <span class="source-chip"><i class="bi bi-file-earmark-pdf"></i>Page 14</span>
+                <span class="type-pill pill-purple ms-auto"><i class="bi bi-stars"></i>Gemini</span>
+              </div>
+            </div>
+          </div>
+          <div class="mt-4 d-flex gap-2 flex-wrap">
+            <span class="feature-pill"><i class="bi bi-journal-text me-1"></i>Generate Notes</span>
+            <span class="feature-pill"><i class="bi bi-patch-question me-1"></i>Create Quiz</span>
+            <span class="feature-pill"><i class="bi bi-clipboard2-check me-1"></i>Practice MCQs</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Announcements from admin (only if published & audience all) -->
+{% if announcements %}
+<section class="py-3">
+  <div class="container">
+    {% for ann in announcements %}
+      <div class="alert alert-primary border-0 rounded-4 d-flex gap-3 align-items-start py-3 px-4 mb-2" style="background:rgba(79,70,229,0.08);color:var(--sm-text)">
+        <i class="bi bi-megaphone-fill text-primary fs-5 mt-1"></i>
+        <div>
+          <div class="fw-bold">{{ ann.title }}</div>
+          <div class="small text-muted">{{ ann.body|truncate(220) }}</div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- Features Grid -->
+<section id="features" class="py-5">
+  <div class="container py-lg-4">
+    <div class="text-center mx-auto mb-5" style="max-width:680px">
+      <span class="hero-badge mb-3"><i class="bi bi-grid-fill"></i> Everything You Need</span>
+      <h2 class="display-5 fw-bold">A complete AI study toolkit</h2>
+      <p class="text-muted lead">Sixteen integrated workspaces designed to take you from raw PDFs to exam-day confidence.</p>
+    </div>
+    <div class="row g-4">
+      {% set features = [
+        ('bi-file-earmark-pdf-fill', 'icon-tint-rose', 'Smart PDF Library', 'Upload text-based PDFs, preview in-browser, search by keyword, and organize by subject. Your files stay private to your account.'),
+        ('bi-chat-square-dots-fill', 'icon-tint-indigo', 'Grounded PDF Chatbot', 'Ask questions and follow-ups about your PDFs. Every answer cites exact source pages and honestly admits when info is missing.'),
+        ('bi-journal-richtext', 'icon-tint-purple', 'AI Notes Generator', 'Create Short, Detailed, Topic-wise, Definitions, Key Points, or Exam Prep notes and download them as PDF, Markdown, or TXT.'),
+        ('bi-question-diamond-fill', 'icon-tint-sky', 'Question Generator', 'Generate MCQs, Short & Long Answers, Important Exam questions, True/False, and Fill in the Blanks by topic and difficulty.'),
+        ('bi-patch-question-fill', 'icon-tint-emerald', 'Timed Quiz System', 'Auto-generated MCQ quizzes with a countdown timer, automatic grading, explanations, score history, and performance reports.'),
+        ('bi-calendar2-check-fill', 'icon-tint-amber', 'Study Planner', 'Organize subjects, daily goals, tasks, and exam countdowns with priorities, reminders, and completed vs. pending tracking.'),
+      ] %}
+      {% for icon, tint, title, desc in features %}
+        <div class="col-md-6 col-lg-4">
+          <div class="sm-card sm-card-hover h-100 p-4">
+            <div class="stat-icon {{ tint }} mb-3"><i class="bi {{ icon }}"></i></div>
+            <h5 class="fw-bold mb-2">{{ title }}</h5>
+            <p class="text-muted small mb-0" style="line-height:1.65">{{ desc }}</p>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- How It Works -->
+<section id="how-it-works" class="py-5 bg-grad-soft">
+  <div class="container py-lg-4">
+    <div class="text-center mx-auto mb-5" style="max-width:620px">
+      <h2 class="display-6 fw-bold">From PDF to mastery in 4 simple steps</h2>
+    </div>
+    <div class="row g-4">
+      {% for num, title, desc in [
+        ('1', 'Create your account', 'Sign up in seconds with secure, encrypted authentication.'),
+        ('2', 'Upload study PDFs', 'Upload lecture notes or textbook chapters and StudyMate extracts & indexes every page.'),
+        ('3', 'Learn & practice with AI', 'Chat with your PDF, generate notes, and build practice questions grounded in your material.'),
+        ('4', 'Test & track progress', 'Take timed quizzes, review explanations, plan daily tasks, and watch your scores climb.')
+      ] %}
+        <div class="col-sm-6 col-lg-3">
+          <div class="text-center p-3">
+            <div class="rounded-circle mx-auto mb-3 d-flex align-items-center justify-content-center fw-bold fs-4 text-white bg-gradient-brand shadow" style="width:60px;height:60px">{{ num }}</div>
+            <h5 class="fw-bold">{{ title }}</h5>
+            <p class="small text-muted mb-0">{{ desc }}</p>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="py-5">
+  <div class="container py-4">
+    <div class="rounded-5 p-5 text-center text-white bg-gradient-brand shadow-lg position-relative overflow-hidden">
+      <h2 class="display-6 fw-bold mb-3">Ready to ace your next exam?</h2>
+      <p class="lead opacity-85 mb-4 mx-auto" style="max-width:600px">Join StudyMate today and experience personalized, PDF-grounded learning powered by AI.</p>
+      {% if not g.user %}
+        <a href="{{ url_for('auth.register') }}" class="btn btn-light btn-lg rounded-pill px-5 fw-bold text-primary">Create Your Free Account</a>
+      {% else %}
+        <a href="{{ url_for('documents.index') }}" class="btn btn-light btn-lg rounded-pill px-5 fw-bold text-primary">Go to My Documents</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_flashes %}
+
+{% block body %}
+<nav class="navbar navbar-expand-lg sticky-top public-nav py-3">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center gap-2 fw-bold fs-4" href="{{ url_for('main.landing') }}">
+      <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="StudyMate Logo" width="40" height="40">
+      <span>Study<span class="text-gradient">Mate</span></span>
+    </a>
+    <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#publicNav" aria-controls="publicNav" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="publicNav">
+      <ul class="navbar-nav mx-auto align-items-lg-center">
+        <li class="nav-item"><a class="nav-link {% if request.path == '/' %}active fw-semibold{% endif %}" href="{{ url_for('main.landing') }}">Home</a></li>
+        <li class="nav-item"><a class="nav-link {% if request.path == '/about' %}active fw-semibold{% endif %}" href="{{ url_for('main.about') }}">About Us</a></li>
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('main.landing') }}#features">Features</a></li>
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('main.landing') }}#how-it-works">How It Works</a></li>
+      </ul>
+      <div class="d-flex align-items-center gap-2 mt-3 mt-lg-0">
+        <button class="btn btn-sm btn-outline-secondary rounded-pill px-3 me-1" type="button" data-theme-toggle title="Toggle light/dark theme">
+          <i id="themeToggleIcon" class="bi bi-sun-fill"></i>
+        </button>
+        {% if g.user %}
+          <a href="{{ url_for('admin.index') if g.user.role == 'admin' else url_for('dashboard.index') }}" class="btn btn-gradient rounded-pill px-4">
+            <i class="bi bi-speedometer2 me-1"></i> Dashboard
+          </a>
+        {% else %}
+          <a href="{{ url_for('auth.login') }}" class="btn btn-outline-primary rounded-pill px-3">Log In</a>
+          <a href="{{ url_for('auth.register') }}" class="btn btn-gradient rounded-pill px-4">Get Started Free</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</nav>
+
+<main>
+  <div class="container pt-3">{{ render_flashes() }}</div>
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="py-5 mt-5 border-top" style="background: var(--sm-card-bg);">
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-lg-4">
+        <div class="d-flex align-items-center gap-2 fw-bold fs-4 mb-3">
+          <img src="{{ url_for('static', filename='img/logo.svg') }}" width="34" height="34" alt="StudyMate">
+          <span>Study<span class="text-gradient">Mate</span></span>
+        </div>
+        <p class="text-muted small mb-3 pe-lg-4">Your AI-powered study companion. Turn static PDF textbooks and lecture slides into interactive conversations, smart notes, practice questions, and timed quizzes.</p>
+        <div class="d-flex gap-2">
+          <span class="feature-pill"><i class="bi bi-braces-asterisk me-1"></i>Flask</span>
+          <span class="feature-pill"><i class="bi bi-stars me-1"></i>Gemini AI</span>
+          <span class="feature-pill"><i class="bi bi-database me-1"></i>MySQL</span>
+        </div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <h6 class="fw-bold mb-3">Platform</h6>
+        <ul class="list-unstyled small d-grid gap-2 text-muted">
+          <li><a href="{{ url_for('main.landing') }}" class="text-muted">Home</a></li>
+          <li><a href="{{ url_for('main.about') }}" class="text-muted">About Us</a></li>
+          <li><a href="{{ url_for('main.landing') }}#features" class="text-muted">Features</a></li>
+          <li><a href="{{ url_for('main.landing') }}#how-it-works" class="text-muted">How It Works</a></li>
+        </ul>
+      </div>
+      <div class="col-6 col-lg-3">
+        <h6 class="fw-bold mb-3">Study Tools</h6>
+        <ul class="list-unstyled small d-grid gap-2 text-muted">
+          <li><a href="{{ url_for('chat.index') }}" class="text-muted">AI PDF Chatbot</a></li>
+          <li><a href="{{ url_for('notes.index') }}" class="text-muted">AI Notes Generator</a></li>
+          <li><a href="{{ url_for('questions.index') }}" class="text-muted">Question Generator</a></li>
+          <li><a href="{{ url_for('quizzes.index') }}" class="text-muted">Quiz Section</a></li>
+          <li><a href="{{ url_for('planner.index') }}" class="text-muted">Study Planner</a></li>
+        </ul>
+      </div>
+      <div class="col-lg-3">
+        <h6 class="fw-bold mb-3">Get Started</h6>
+        <p class="small text-muted">Create your free student account and upload your first PDF in under a minute.</p>
+        {% if not g.user %}
+          <a href="{{ url_for('auth.register') }}" class="btn btn-sm btn-gradient rounded-pill px-3">Create Free Account <i class="bi bi-arrow-right ms-1"></i></a>
+        {% endif %}
+      </div>
+    </div>
+    <hr class="my-4" style="border-color: rgba(148,163,184,0.2)">
+    <div class="d-flex flex-wrap justify-content-between align-items-center small text-muted gap-2">
+      <span>&copy; {{ current_year }} StudyMate – AI-Powered Smart Learning Platform.</span>
+      <span><i class="bi bi-shield-lock-fill me-1"></i>Privacy-first PDF storage &amp; secure sessions</span>
+    </div>
+  </div>
+</footer>
+{% endblock %}

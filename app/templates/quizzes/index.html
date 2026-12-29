@@ -1,0 +1,246 @@
+{% extends "layouts/app.html" %}
+{% from "_macros.html" import difficulty_pill %}
+
+{% block title %}Quiz Section – StudyMate{% endblock %}
+{% block page_title %}Quiz Section{% endblock %}
+{% block page_subtitle %}Create AI MCQ quizzes, take timed tests, and review scores &amp; explanations{% endblock %}
+
+{% block content %}
+<!-- Quiz Performance Summary -->
+<div class="row g-3 mb-4">
+  {% set cards = [
+    (summary.completed or 0, 'Completed Attempts', 'bi-check2-circle', 'icon-tint-emerald'),
+    ((summary.avg_pct or 0)|round(1) ~ '%', 'Average Score', 'bi-graph-up-arrow', 'icon-tint-indigo'),
+    ((summary.best_pct or 0)|round(1) ~ '%', 'Best Score', 'bi-trophy-fill', 'icon-tint-amber'),
+    (summary.passed_count or 0, 'Quizzes Passed', 'bi-award-fill', 'icon-tint-purple')
+  ] %}
+  {% for val, label, icon, tint in cards %}
+    <div class="col-6 col-lg-3">
+      <div class="stat-card d-flex align-items-center gap-3 h-100">
+        <span class="stat-icon {{ tint }}"><i class="bi {{ icon }}"></i></span>
+        <div>
+          <div class="h4 fw-bold mb-0">{{ val }}</div>
+          <div class="small text-muted">{{ label }}</div>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<!-- Quiz Generator -->
+<div class="sm-card p-4 mb-4 bg-grad-soft border-0" id="generateQuizPanel">
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div class="d-flex align-items-center gap-3">
+      <span class="stat-icon icon-tint-indigo"><i class="bi bi-magic"></i></span>
+      <div>
+        <h5 class="fw-bold mb-0">Generate an AI MCQ Quiz</h5>
+        <span class="small text-muted">4 options per question, countdown timer, automatic marking &amp; instant explanations</span>
+      </div>
+    </div>
+    <span class="badge text-bg-white border text-primary rounded-pill px-3 py-2">Answers hidden until submission</span>
+  </div>
+
+  <form method="post" action="{{ url_for('quizzes.generate') }}" id="quizGenerateForm" class="p-3 rounded-4" style="background:var(--sm-card-bg)">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3">
+      <div class="col-md-4">
+        <label for="quizDocSelect" class="form-label small fw-semibold">Source PDF</label>
+        <select class="form-select form-select-sm" id="quizDocSelect" name="document_id">
+          <option value="all">All My PDFs</option>
+          {% for doc in documents %}
+            <option value="{{ doc.id }}">{{ doc.title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label for="quizTopicInput" class="form-label small fw-semibold">Topic <span class="text-muted fw-normal">(optional)</span></label>
+        <input type="text" class="form-control form-control-sm" id="quizTopicInput" name="topic" maxlength="200" placeholder="e.g. Cell Division">
+      </div>
+      <div class="col-md-2">
+        <label for="quizNumQ" class="form-label small fw-semibold">Questions</label>
+        <input type="number" class="form-control form-control-sm" id="quizNumQ" name="num_questions" min="1" max="25" value="{{ settings.default_quiz_questions if settings else 5 }}" required>
+      </div>
+      <div class="col-md-2">
+        <label for="quizDiff" class="form-label small fw-semibold">Difficulty</label>
+        <select class="form-select form-select-sm" id="quizDiff" name="difficulty">
+          <option value="easy">Easy</option>
+          <option value="medium" selected>Medium</option>
+          <option value="hard">Hard</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label for="quizDuration" class="form-label small fw-semibold">Duration (minutes)</label>
+        <input type="number" class="form-control form-control-sm" id="quizDuration" name="duration_minutes" min="1" max="120" value="10" required>
+      </div>
+      <div class="col-md-2">
+        <label for="quizPassPct" class="form-label small fw-semibold">Pass %</label>
+        <input type="number" class="form-control form-control-sm" id="quizPassPct" name="pass_percentage" min="10" max="100" value="60" required>
+      </div>
+      <div class="col-md-4">
+        <label for="quizCustomTitle" class="form-label small fw-semibold">Quiz Title <span class="text-muted fw-normal">(optional)</span></label>
+        <input type="text" class="form-control form-control-sm" id="quizCustomTitle" name="title" maxlength="200" placeholder="Auto-generated from topic">
+      </div>
+      <div class="col-md-3 d-flex align-items-end">
+        <button type="submit" class="btn btn-sm btn-gradient w-100 py-2 rounded-3 fw-semibold" id="quizGenerateBtn" {% if not documents %}disabled{% endif %}>
+          <i class="bi bi-stars me-1"></i>Generate Quiz
+        </button>
+      </div>
+    </div>
+    {% if not documents %}
+      <div class="small text-danger mt-2">Please <a href="{{ url_for('documents.index') }}">upload a PDF</a> first to generate AI quizzes.</div>
+    {% endif %}
+  </form>
+</div>
+
+<!-- Search Filter -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <h5 class="fw-bold mb-0">My Quizzes ({{ quizzes|length }})</h5>
+  <form method="get" action="{{ url_for('quizzes.index') }}" class="d-flex gap-2">
+    <input type="text" class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="Search quizzes...">
+    <select name="difficulty" class="form-select form-select-sm" style="width:auto">
+      <option value="">All Levels</option>
+      <option value="easy" {% if difficulty == 'easy' %}selected{% endif %}>Easy</option>
+      <option value="medium" {% if difficulty == 'medium' %}selected{% endif %}>Medium</option>
+      <option value="hard" {% if difficulty == 'hard' %}selected{% endif %}>Hard</option>
+    </select>
+    <button type="submit" class="btn btn-sm btn-outline-primary rounded-3">Filter</button>
+  </form>
+</div>
+
+<!-- Quiz Cards -->
+{% if quizzes %}
+<div class="row g-4 mb-5">
+  {% for qz in quizzes %}
+    <div class="col-md-6 col-xl-4">
+      <div class="sm-card sm-card-hover p-4 h-100 d-flex flex-column">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="d-flex align-items-center gap-2">
+            {{ difficulty_pill(qz.difficulty) }}
+            {% if qz.source == 'manual' %}<span class="type-pill pill-amber">Custom MCQs</span>{% endif %}
+          </div>
+          <form method="post" action="{{ url_for('quizzes.delete', quiz_id=qz.id) }}" data-confirm="Delete this quiz and all of its attempt history?" class="m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-link text-muted p-0" title="Delete quiz"><i class="bi bi-trash"></i></button>
+          </form>
+        </div>
+
+        <h6 class="fw-bold fs-6 mb-2"><a href="{{ url_for('quizzes.detail', quiz_id=qz.id) }}" class="text-decoration-none" style="color:var(--sm-text)">{{ qz.title }}</a></h6>
+        {% if qz.subject or qz.topic %}
+          <div class="small text-muted mb-3">{{ qz.subject or '' }}{% if qz.subject and qz.topic %} &middot; {% endif %}{{ qz.topic or '' }}</div>
+        {% endif %}
+
+        <div class="d-flex flex-wrap gap-3 small text-muted mb-3">
+          <span><i class="bi bi-list-ol me-1"></i>{{ qz.total_questions }} Qs</span>
+          <span><i class="bi bi-clock me-1"></i>{{ qz.duration_minutes }} min</span>
+          <span><i class="bi bi-bullseye me-1"></i>Pass {{ qz.pass_percentage }}%</span>
+        </div>
+
+        <div class="mb-3 mt-auto">
+          <div class="d-flex justify-content-between small mb-1">
+            <span class="text-muted">{{ qz.attempts_count }} attempt{{ 's' if qz.attempts_count != 1 }}</span>
+            {% if qz.best_pct is not none %}
+              <span class="fw-semibold">Best: {{ qz.best_pct|round(1) }}%</span>
+            {% else %}
+              <span class="text-muted">Not attempted</span>
+            {% endif %}
+          </div>
+          <div class="progress"><div class="progress-bar bg-gradient-brand" style="width:{{ (qz.best_pct or 0)|round|int }}%"></div></div>
+        </div>
+
+        <div class="d-flex gap-2">
+          <a href="{{ url_for('quizzes.detail', quiz_id=qz.id) }}" class="btn btn-sm btn-outline-primary rounded-pill px-3" title="View quiz details"><i class="bi bi-info-circle"></i></a>
+          <form method="post" action="{{ url_for('quizzes.start', quiz_id=qz.id) }}" class="flex-grow-1 m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm {% if qz.active_attempt_id %}btn-warning text-dark fw-bold{% else %}btn-gradient{% endif %} w-100 rounded-pill">
+              <i class="bi {{ 'bi-play-circle' if qz.active_attempt_id else 'bi-lightning-charge-fill' }} me-1"></i>
+              {{ 'Resume Quiz' if qz.active_attempt_id else 'Start Quiz' }}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="sm-card p-5 text-center mb-5">
+  <div class="stat-icon icon-tint-indigo mx-auto mb-3" style="width:70px;height:70px;font-size:2rem"><i class="bi bi-patch-question"></i></div>
+  <h5 class="fw-bold">No quizzes found</h5>
+  <p class="text-muted small mb-0">Generate an AI quiz above, or convert MCQs from the <a href="{{ url_for('questions.index') }}">Question Generator</a>.</p>
+</div>
+{% endif %}
+
+<!-- Attempt History -->
+<div class="sm-card p-4">
+  <h5 class="fw-bold mb-3"><i class="bi bi-clock-history text-primary me-2"></i>Quiz Attempt History &amp; Reports</h5>
+  {% if attempts %}
+    <div class="table-responsive">
+      <table class="table align-middle small mb-0">
+        <thead class="text-muted">
+          <tr>
+            <th>Quiz</th>
+            <th>Score</th>
+            <th>Percentage</th>
+            <th>Status</th>
+            <th>Time Taken</th>
+            <th>Date</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in attempts %}
+            <tr>
+              <td>
+                <div class="fw-semibold">{{ a.quiz_title }}</div>
+                <div class="text-muted" style="font-size:0.74rem">Pass mark: {{ a.pass_percentage }}%</div>
+              </td>
+              <td>
+                {% if a.status != 'in_progress' %}
+                  <span class="fw-bold">{{ a.score|round|int }}/{{ a.max_score|round|int }}</span>
+                {% else %}—{% endif %}
+              </td>
+              <td>
+                {% if a.status != 'in_progress' %}
+                  <div class="d-flex align-items-center gap-2">
+                    <div class="progress flex-grow-1" style="width:55px;min-width:45px"><div class="progress-bar {{ 'bg-success' if a.passed else 'bg-danger' }}" style="width:{{ a.percentage|round|int }}%"></div></div>
+                    <span class="fw-semibold">{{ a.percentage|round(1) }}%</span>
+                  </div>
+                {% else %}—{% endif %}
+              </td>
+              <td>
+                {% if a.status == 'in_progress' %}
+                  <span class="badge text-bg-warning text-dark">In Progress</span>
+                {% elif a.status == 'auto_submitted' %}
+                  <span class="badge text-bg-secondary" title="Submitted automatically when time expired">Auto-Submitted</span>
+                {% else %}
+                  <span class="badge text-bg-primary">Submitted</span>
+                {% endif %}
+              </td>
+              <td>{{ a.time_taken_seconds|duration if a.time_taken_seconds is not none else '—' }}</td>
+              <td class="text-muted">{{ (a.submitted_at or a.started_at)|datefmt }}</td>
+              <td class="text-end">
+                {% if a.status == 'in_progress' %}
+                  <a href="{{ url_for('quizzes.take', attempt_id=a.id) }}" class="btn btn-sm btn-warning rounded-pill px-3">Resume</a>
+                {% else %}
+                  <a href="{{ url_for('quizzes.result', attempt_id=a.id) }}" class="btn btn-sm btn-outline-primary rounded-pill px-3"><i class="bi bi-file-earmark-bar-graph me-1"></i>Report</a>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted small mb-0">Your completed quiz attempts and score reports will appear here.</p>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('quizGenerateForm').addEventListener('submit', function () {
+  var btn = document.getElementById('quizGenerateBtn');
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Building quiz...';
+  btn.classList.add('disabled');
+});
+</script>
+{% endblock %}

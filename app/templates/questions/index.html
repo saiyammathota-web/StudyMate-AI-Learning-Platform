@@ -1,0 +1,275 @@
+{% extends "layouts/app.html" %}
+{% from "_macros.html" import render_pagination, difficulty_pill, model_badge %}
+
+{% block title %}Question Generator – StudyMate{% endblock %}
+{% block page_title %}Question Generator{% endblock %}
+{% block page_subtitle %}Generate 6 types of practice questions by topic and difficulty from your PDFs{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4" id="generatePanel">
+  <!-- Generator Form -->
+  <div class="col-lg-5">
+    <div class="sm-card p-4 h-100">
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <span class="stat-icon icon-tint-sky"><i class="bi bi-question-diamond-fill"></i></span>
+        <div>
+          <h5 class="fw-bold mb-0">Generate Practice Questions</h5>
+          <span class="small text-muted">Tailored to topic, format &amp; difficulty</span>
+        </div>
+      </div>
+
+      <form method="post" action="{{ url_for('questions.generate') }}" id="questionsGenerateForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label for="qDocSelect" class="form-label small fw-semibold">Source PDF *</label>
+          <select class="form-select" id="qDocSelect" name="document_id" required>
+            <option value="all">All My PDFs</option>
+            {% for doc in documents %}
+              <option value="{{ doc.id }}">{{ doc.title }} ({{ doc.subject }})</option>
+            {% endfor %}
+          </select>
+          {% if not documents %}
+            <div class="form-text text-danger">Upload a PDF first to generate questions from its content.</div>
+          {% endif %}
+        </div>
+
+        <div class="mb-3">
+          <label for="qTopicInput" class="form-label small fw-semibold">Topic <span class="text-muted fw-normal">(optional focus area)</span></label>
+          <input type="text" class="form-control" id="qTopicInput" name="topic" maxlength="220" placeholder="e.g. Cell Respiration, Recursion, Normalization">
+        </div>
+
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <label class="form-label small fw-semibold mb-0">Question Types (select one or more)</label>
+            <div class="small">
+              <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none me-2" id="selectAllQTypes">All</button>
+              <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" id="selectMcqOnly">MCQ only</button>
+            </div>
+          </div>
+          <div class="row g-2">
+            {% for key, info in question_types.items() %}
+              <div class="col-sm-6">
+                <input type="checkbox" class="btn-check qtype-checkbox" name="question_types" value="{{ key }}" id="qtype_{{ key }}" {% if key == 'mcq' %}checked{% endif %}>
+                <label class="btn btn-outline-primary w-100 text-start btn-sm py-2 rounded-3 d-flex justify-content-between align-items-center" for="qtype_{{ key }}">
+                  <span>{{ info[0] }}</span>
+                  <span class="badge text-bg-light text-muted fw-normal">{{ info[1] }}m</span>
+                </label>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+          <div class="col-6">
+            <label for="qCount" class="form-label small fw-semibold">Number of Questions</label>
+            <input type="number" class="form-control" id="qCount" name="count" min="1" max="30" value="6" required>
+          </div>
+          <div class="col-6">
+            <label for="qDifficulty" class="form-label small fw-semibold">Difficulty</label>
+            <select class="form-select" id="qDifficulty" name="difficulty">
+              <option value="easy">Easy (Foundational)</option>
+              <option value="medium" selected>Medium (Application)</option>
+              <option value="hard">Hard (Analysis &amp; HOTS)</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-gradient w-100 rounded-3 py-2 fw-semibold" id="questionsSubmitBtn" {% if not documents %}disabled{% endif %}>
+          <i class="bi bi-stars me-2"></i>Generate Questions
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Recent Batches & Info -->
+  <div class="col-lg-7">
+    <div class="sm-card p-4 mb-4">
+      <h5 class="fw-bold mb-3"><i class="bi bi-collection me-2 text-primary"></i>Generation Batches</h5>
+      {% if batches %}
+        <div class="row g-3">
+          {% for b in batches %}
+            <div class="col-md-6">
+              <a href="{{ url_for('questions.index', batch_id=b.batch_id) }}" class="p-3 rounded-4 border d-block text-decoration-none h-100 {% if batch_id == b.batch_id %}bg-grad-soft border-primary{% endif %}" style="color:var(--sm-text)">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="badge text-bg-primary rounded-pill">{{ b.question_count }} questions</span>
+                  <span class="text-muted" style="font-size:0.74rem">{{ b.created_at|timeago }}</span>
+                </div>
+                <div class="small fw-semibold text-truncate" title="{{ b.topics }}">{{ b.topics or 'General PDF Coverage' }}</div>
+              </a>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="text-center py-4 text-muted">
+          <i class="bi bi-layers fs-1 d-block mb-2 opacity-50"></i>
+          <p class="small mb-0">Generated question sets will be grouped here as batches for easy revision and export.</p>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="sm-card p-4 bg-grad-soft border-0">
+      <h6 class="fw-bold mb-2"><i class="bi bi-lightbulb-fill text-warning me-2"></i>Active Recall Tip</h6>
+      <p class="small text-muted mb-0" style="line-height:1.65">
+        Try answering questions before clicking <strong>Show Answer</strong>. For MCQs, you can tick questions and click <strong>Convert Selected to Quiz</strong> to turn them into a timed, auto-graded mock test!
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Filter & Export Toolbar -->
+<div class="sm-card p-3 mb-4">
+  <form method="get" action="{{ url_for('questions.index') }}" class="row g-2 align-items-center mb-3">
+    {% if batch_id %}<input type="hidden" name="batch_id" value="{{ batch_id }}">{% endif %}
+    <div class="col-md-4">
+      <div class="input-group input-group-sm">
+        <span class="input-group-text bg-transparent"><i class="bi bi-search text-muted"></i></span>
+        <input type="text" class="form-control" name="q" value="{{ q }}" placeholder="Search question text or topic...">
+      </div>
+    </div>
+    <div class="col-md-3">
+      <select name="type" class="form-select form-select-sm">
+        <option value="">All Question Types</option>
+        {% for key, info in question_types.items() %}
+          <option value="{{ key }}" {% if selected_type == key %}selected{% endif %}>{{ info[0] }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select name="difficulty" class="form-select form-select-sm">
+        <option value="">All Difficulties</option>
+        <option value="easy" {% if selected_difficulty == 'easy' %}selected{% endif %}>Easy</option>
+        <option value="medium" {% if selected_difficulty == 'medium' %}selected{% endif %}>Medium</option>
+        <option value="hard" {% if selected_difficulty == 'hard' %}selected{% endif %}>Hard</option>
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-sm btn-primary rounded-3 flex-fill">Apply Filters</button>
+      <a href="{{ url_for('questions.index') }}" class="btn btn-sm btn-outline-secondary rounded-3" title="Clear filters"><i class="bi bi-arrow-counterclockwise"></i></a>
+    </div>
+  </form>
+
+  {% if questions %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 border-top">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="small fw-semibold me-1">Export {{ 'batch' if batch_id else 'filtered questions' }} (with answer key):</span>
+        <a href="{{ url_for('questions.download', fmt='pdf', batch_id=batch_id, type=selected_type, difficulty=selected_difficulty, q=q) }}" class="btn btn-sm btn-outline-danger rounded-pill"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</a>
+        <a href="{{ url_for('questions.download', fmt='md', batch_id=batch_id, type=selected_type, difficulty=selected_difficulty, q=q) }}" class="btn btn-sm btn-outline-secondary rounded-pill">Markdown</a>
+        <a href="{{ url_for('questions.download', fmt='txt', batch_id=batch_id, type=selected_type, difficulty=selected_difficulty, q=q) }}" class="btn btn-sm btn-outline-secondary rounded-pill">TXT</a>
+        {% if batch_id %}
+          <a href="{{ url_for('questions.index') }}" class="badge text-bg-primary text-decoration-none p-2">Batch filter active &times; Clear</a>
+        {% endif %}
+      </div>
+
+      <!-- Convert Selected MCQs to Quiz (checkboxes use form="convertToQuizForm") -->
+      <form method="post" action="{{ url_for('questions.convert_to_quiz') }}" id="convertToQuizForm" class="d-flex flex-wrap align-items-center gap-2 m-0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="text" name="title" class="form-control form-control-sm" style="width:190px" placeholder="Quiz title (optional)" maxlength="200">
+        <button type="submit" class="btn btn-sm btn-gradient rounded-pill px-3"><i class="bi bi-patch-question me-1"></i>Convert Selected to Quiz</button>
+      </form>
+    </div>
+  {% endif %}
+</div>
+
+<!-- Question Cards -->
+{% if questions %}
+  {% set type_colors = {'mcq':'pill-indigo','short_answer':'pill-sky','long_answer':'pill-purple','important_exam':'pill-rose','true_false':'pill-emerald','fill_blanks':'pill-amber'} %}
+  <div class="d-grid gap-3">
+    {% for item in questions %}
+      <div class="sm-card p-4 animate-fade-up" id="question-{{ item.id }}">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            {% if item.question_type == 'mcq' %}
+              <div class="form-check m-0 me-1" title="Select to convert to a quiz">
+                <input class="form-check-input" type="checkbox" name="question_ids" value="{{ item.id }}" form="convertToQuizForm" aria-label="Select question {{ item.id }}">
+              </div>
+            {% endif %}
+            <span class="badge rounded-pill text-bg-secondary">#{{ item.id }}</span>
+            <span class="type-pill {{ type_colors.get(item.question_type, 'pill-indigo') }}">{{ question_types_meta.get(item.question_type, item.question_type) }}</span>
+            {{ difficulty_pill(item.difficulty) }}
+            {% if item.topic %}<span class="text-muted small"><i class="bi bi-tag me-1"></i>{{ item.topic }}</span>{% endif %}
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge text-bg-light border text-muted">{{ item.marks }} mark{{ 's' if item.marks != 1 }}</span>
+            {{ model_badge(item.model_used) }}
+            <form method="post" action="{{ url_for('questions.delete', question_id=item.id) }}" data-confirm="Delete this question?" class="d-inline m-0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-link text-muted p-1" title="Delete question"><i class="bi bi-trash"></i></button>
+            </form>
+          </div>
+        </div>
+
+        <h6 class="fw-bold mb-3" style="line-height:1.5">{{ item.question_text }}</h6>
+
+        {% if item.options %}
+          {% if item.question_type == 'mcq' %}
+            <div class="row g-2 mb-3">
+              {% for opt in item.options %}
+                <div class="col-md-6">
+                  <div class="p-2 px-3 rounded-3 border h-100 small d-flex align-items-center gap-2" style="background:rgba(148,163,184,0.04)">
+                    <span class="opt-letter">{{ loop.index0|opt_letter }}</span>
+                    <span>{{ opt }}</span>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="small text-muted mb-3">
+              <strong class="text-body">Hint / Choices:</strong> {{ item.options|join(' / ') }}
+            </div>
+          {% endif %}
+        {% endif %}
+
+        <div>
+          <button type="button" class="btn btn-sm btn-brand-soft rounded-pill px-3" onclick="var b=document.getElementById('ans-{{ item.id }}');b.classList.toggle('show');this.innerHTML=b.classList.contains('show')?'<i class=&quot;bi bi-eye-slash me-1&quot;></i>Hide Answer':'<i class=&quot;bi bi-eye me-1&quot;></i>Show Answer &amp; Explanation';">
+            <i class="bi bi-eye me-1"></i>Show Answer &amp; Explanation
+          </button>
+          <div class="answer-box mt-3" id="ans-{{ item.id }}">
+            <div class="p-3 rounded-4 border-start border-4 border-success" style="background:rgba(16,185,129,0.07)">
+              <div class="fw-bold small text-success mb-1"><i class="bi bi-check-circle-fill me-1"></i>Answer:</div>
+              <div class="small fw-semibold mb-2">{{ item.answer }}</div>
+              {% if item.explanation %}
+                <div class="small text-muted"><strong>Explanation:</strong> {{ item.explanation }}</div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  {{ render_pagination(pagination) }}
+{% else %}
+  <div class="sm-card p-5 text-center">
+    <div class="stat-icon icon-tint-sky mx-auto mb-3" style="width:70px;height:70px;font-size:2rem"><i class="bi bi-question-circle"></i></div>
+    <h5 class="fw-bold">No practice questions to display</h5>
+    <p class="text-muted small mx-auto mb-0" style="max-width:440px">
+      {% if batch_id or selected_type or selected_difficulty or q %}
+        No questions match your current filters. <a href="{{ url_for('questions.index') }}">Clear filters</a> or generate a new batch above.
+      {% else %}
+        Use the generator panel above to create MCQs, short/long answers, exam questions, true/false, or fill-in-the-blanks from your PDFs.
+      {% endif %}
+    </p>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('selectAllQTypes').addEventListener('click', function () {
+  document.querySelectorAll('.qtype-checkbox').forEach(function (c) { c.checked = true; });
+});
+document.getElementById('selectMcqOnly').addEventListener('click', function () {
+  document.querySelectorAll('.qtype-checkbox').forEach(function (c) { c.checked = (c.value === 'mcq'); });
+});
+document.getElementById('questionsGenerateForm').addEventListener('submit', function (e) {
+  var checked = document.querySelectorAll('.qtype-checkbox:checked');
+  if (!checked.length) {
+    e.preventDefault();
+    alert('Please select at least one question type.');
+    return;
+  }
+  var btn = document.getElementById('questionsSubmitBtn');
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Generating questions...';
+  btn.classList.add('disabled');
+});
+</script>
+{% endblock %}

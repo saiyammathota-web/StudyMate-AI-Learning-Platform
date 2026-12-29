@@ -1,0 +1,225 @@
+{% extends "layouts/app.html" %}
+{% from "_macros.html" import render_pagination %}
+
+{% block title %}My Documents – StudyMate{% endblock %}
+{% block page_title %}My Documents{% endblock %}
+{% block page_subtitle %}Upload, organize, preview, and study your private PDF library{% endblock %}
+
+{% block body_attrs %}data-activity-type="reading"{% endblock %}
+
+{% block content %}
+<!-- Summary bar & Upload button -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="stat-card d-flex align-items-center gap-3">
+      <span class="stat-icon icon-tint-rose"><i class="bi bi-file-earmark-pdf-fill"></i></span>
+      <div>
+        <div class="h4 fw-bold mb-0">{{ agg.c or 0 }}</div>
+        <div class="small text-muted">Total PDFs</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card d-flex align-items-center gap-3">
+      <span class="stat-icon icon-tint-indigo"><i class="bi bi-file-text"></i></span>
+      <div>
+        <div class="h4 fw-bold mb-0">{{ agg.pages or 0 }}</div>
+        <div class="small text-muted">Pages Indexed</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="stat-card d-flex align-items-center gap-3">
+      <span class="stat-icon icon-tint-emerald"><i class="bi bi-hdd-stack"></i></span>
+      <div>
+        <div class="h4 fw-bold mb-0">{{ agg.bytes|filesize }}</div>
+        <div class="small text-muted">Storage Used</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3 d-flex align-items-stretch">
+    <button type="button" class="btn btn-gradient w-100 rounded-4 py-3 fw-semibold" data-bs-toggle="modal" data-bs-target="#uploadModal">
+      <i class="bi bi-cloud-upload-fill fs-4 d-block mb-1"></i>Upload PDF
+    </button>
+  </div>
+</div>
+
+<!-- Upload Dropzone Card -->
+<div class="sm-card p-4 mb-4">
+  <form method="post" action="{{ url_for('documents.upload') }}" enctype="multipart/form-data" id="quickUploadForm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="dropzone mb-3" data-input="#quickFilesInput" id="dropzoneArea">
+      <i class="bi bi-cloud-arrow-up-fill text-primary d-block mb-2" style="font-size:2.6rem"></i>
+      <h5 class="fw-bold mb-1">Drag &amp; drop your PDF files here, or click to browse</h5>
+      <p class="small text-muted mb-2">Text-based PDF only &middot; Max 16 MB per file &middot; Up to 10 files at once &middot; Private to your account</p>
+      <input type="file" name="files" id="quickFilesInput" accept=".pdf,application/pdf" multiple class="d-none" required data-label-target="#selectedFilesLabel">
+      <div id="selectedFilesLabel" class="small fw-semibold text-primary d-none mt-2"></div>
+    </div>
+    <div class="row g-3 align-items-end">
+      <div class="col-md-4">
+        <label for="quickSubject" class="form-label small fw-semibold">Subject / Category</label>
+        <input type="text" class="form-control" id="quickSubject" name="subject" value="General" maxlength="120" placeholder="e.g. Biology, Data Structures">
+      </div>
+      <div class="col-md-8 text-md-end">
+        <button type="submit" class="btn btn-gradient rounded-pill px-4" id="quickUploadBtn"><i class="bi bi-upload me-2"></i>Upload &amp; Extract Text</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- Search & Filters -->
+<div class="sm-card p-3 mb-4">
+  <form method="get" action="{{ url_for('documents.index') }}" class="row g-2 align-items-center">
+    <div class="col-md-5">
+      <div class="input-group">
+        <span class="input-group-text bg-transparent border-end-0"><i class="bi bi-search text-muted"></i></span>
+        <input type="text" class="form-control border-start-0" name="q" value="{{ q }}" placeholder="Search by title, filename or description...">
+      </div>
+    </div>
+    <div class="col-md-3">
+      <select name="subject" class="form-select">
+        <option value="">All Subjects</option>
+        {% for s in subjects %}
+          <option value="{{ s }}" {% if selected_subject == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select name="sort" class="form-select">
+        <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Newest First</option>
+        <option value="oldest" {% if sort == 'oldest' %}selected{% endif %}>Oldest First</option>
+        <option value="title" {% if sort == 'title' %}selected{% endif %}>Title A–Z</option>
+        <option value="pages" {% if sort == 'pages' %}selected{% endif %}>Most Pages</option>
+        <option value="size" {% if sort == 'size' %}selected{% endif %}>Largest Size</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-primary flex-fill rounded-3">Filter</button>
+      {% if q or selected_subject or sort != 'newest' %}
+        <a href="{{ url_for('documents.index') }}" class="btn btn-outline-secondary rounded-3" title="Clear filters"><i class="bi bi-x-lg"></i></a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<!-- Documents Grid -->
+{% if documents %}
+<div class="row g-4">
+  {% for doc in documents %}
+    <div class="col-md-6 col-xl-4">
+      <div class="sm-card sm-card-hover h-100 p-4 d-flex flex-column">
+        <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
+          <div class="d-flex align-items-center gap-3 overflow-hidden">
+            <div class="stat-icon icon-tint-rose flex-shrink-0"><i class="bi bi-file-earmark-pdf-fill"></i></div>
+            <div class="overflow-hidden">
+              <span class="type-pill pill-indigo mb-1">{{ doc.subject or 'General' }}</span>
+              <div class="small text-muted">{{ doc.uploaded_at|datefmt }}</div>
+            </div>
+          </div>
+          <div class="dropdown">
+            <button class="btn btn-sm btn-link text-muted p-1" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Document options">
+              <i class="bi bi-three-dots-vertical fs-5"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-4 p-2">
+              <li><a class="dropdown-item rounded-3" href="{{ url_for('documents.detail', doc_id=doc.id) }}"><i class="bi bi-info-circle me-2 text-primary"></i>Details &amp; Edit</a></li>
+              <li><a class="dropdown-item rounded-3" href="{{ url_for('documents.preview', doc_id=doc.id) }}"><i class="bi bi-eye me-2 text-primary"></i>Preview PDF</a></li>
+              <li><a class="dropdown-item rounded-3" href="{{ url_for('documents.download', doc_id=doc.id) }}"><i class="bi bi-download me-2 text-primary"></i>Download PDF</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li>
+                <form method="post" action="{{ url_for('documents.delete', doc_id=doc.id) }}" data-confirm="Delete '{{ doc.title }}'? All its chat sessions and extracted chunks linked to this PDF will be permanently removed.">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="dropdown-item rounded-3 text-danger"><i class="bi bi-trash me-2"></i>Delete PDF</button>
+                </form>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <a href="{{ url_for('documents.detail', doc_id=doc.id) }}" class="h6 fw-bold mb-2 text-truncate-2" style="color:var(--sm-text);min-height:2.6rem" title="{{ doc.title }}">{{ doc.title }}</a>
+        {% if doc.description %}
+          <p class="small text-muted mb-3">{{ doc.description|truncate(110) }}</p>
+        {% else %}
+          <p class="small text-muted mb-3 fst-italic">Original file: {{ doc.original_filename|truncate(38) }}</p>
+        {% endif %}
+
+        <div class="d-flex flex-wrap gap-3 small text-muted mb-3 mt-auto pt-2 border-top" style="font-size:0.8rem">
+          <span><i class="bi bi-file-richtext me-1"></i>{{ doc.page_count }} pages</span>
+          <span><i class="bi bi-fonts me-1"></i>{{ '{:,}'.format(doc.word_count or 0) }} words</span>
+          <span><i class="bi bi-hdd me-1"></i>{{ doc.file_size|filesize }}</span>
+        </div>
+
+        <div class="row g-2">
+          <div class="col-6">
+            <a href="{{ url_for('documents.preview', doc_id=doc.id) }}" class="btn btn-sm btn-outline-primary w-100 rounded-3"><i class="bi bi-eye me-1"></i>Preview</a>
+          </div>
+          <div class="col-6">
+            <form method="post" action="{{ url_for('chat.create_session') }}" class="m-0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="document_id" value="{{ doc.id }}">
+              <input type="hidden" name="title" value="{{ doc.title|truncate(80) }}">
+              <button type="submit" class="btn btn-sm btn-gradient w-100 rounded-3"><i class="bi bi-chat-square-dots me-1"></i>Chat with AI</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+{{ render_pagination(pagination) }}
+{% else %}
+<div class="sm-card p-5 text-center animate-fade-up">
+  <div class="stat-icon icon-tint-rose mx-auto mb-3" style="width:72px;height:72px;font-size:2.2rem;border-radius:20px"><i class="bi bi-file-earmark-pdf"></i></div>
+  {% if q or selected_subject %}
+    <h4 class="fw-bold">No PDFs match your search</h4>
+    <p class="text-muted mb-4">Try a different keyword or subject filter, or clear filters to see all your documents.</p>
+    <a href="{{ url_for('documents.index') }}" class="btn btn-outline-primary rounded-pill px-4">Clear All Filters</a>
+  {% else %}
+    <h4 class="fw-bold">Your PDF library is empty</h4>
+    <p class="text-muted mx-auto mb-4" style="max-width:480px">Upload lecture notes, textbook chapters, or research papers. StudyMate extracts every page's text so you can chat with it and generate notes, questions, and quizzes.</p>
+    <button type="button" class="btn btn-gradient btn-lg rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#uploadModal"><i class="bi bi-cloud-upload me-2"></i>Upload Your First PDF</button>
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- Upload Modal -->
+<div class="modal fade" id="uploadModal" tabindex="-1" aria-labelledby="uploadModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 rounded-4">
+      <form method="post" action="{{ url_for('documents.upload') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title fw-bold" id="uploadModalLabel"><i class="bi bi-cloud-upload text-primary me-2"></i>Upload Study PDFs</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="modalFiles" class="form-label small fw-semibold">Select PDF Files *</label>
+            <input type="file" class="form-control" id="modalFiles" name="files" accept=".pdf,application/pdf" multiple required data-label-target="#modalFilesHint">
+            <div class="form-text" id="modalFilesHint">You can select multiple PDFs at once. Scanned/image-only PDFs without a text layer are not supported.</div>
+          </div>
+          <div class="mb-3">
+            <label for="modalSubject" class="form-label small fw-semibold">Subject</label>
+            <input type="text" class="form-control" id="modalSubject" name="subject" value="General" maxlength="120" list="subjectListOptions">
+            <datalist id="subjectListOptions">
+              {% for s in subjects %}<option value="{{ s }}">{% endfor %}
+            </datalist>
+          </div>
+          <div class="mb-3">
+            <label for="modalTitle" class="form-label small fw-semibold">Custom Title <span class="text-muted fw-normal">(optional, used for single file)</span></label>
+            <input type="text" class="form-control" id="modalTitle" name="title" maxlength="200" placeholder="Defaults to filename without .pdf">
+          </div>
+          <div class="mb-2">
+            <label for="modalDesc" class="form-label small fw-semibold">Description <span class="text-muted fw-normal">(optional)</span></label>
+            <textarea class="form-control" id="modalDesc" name="description" rows="2" maxlength="1000" placeholder="What is this document about?"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-light rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-gradient rounded-pill px-4">Upload &amp; Process</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

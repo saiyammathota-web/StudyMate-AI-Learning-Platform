@@ -1,0 +1,183 @@
+{% extends "layouts/app.html" %}
+
+{% block title %}Quiz Results – {{ quiz.title }}{% endblock %}
+{% block page_title %}Quiz Results &amp; Report{% endblock %}
+{% block page_subtitle %}Detailed scorecard, correct answers, and explanations{% endblock %}
+
+{% block content %}
+{% if data.status == 'auto_submitted' %}
+  <div class="alert alert-warning rounded-4 border-0 d-flex align-items-center gap-3 mb-4">
+    <i class="bi bi-stopwatch-fill fs-3"></i>
+    <div><strong>Time expired.</strong> This quiz was automatically submitted when the countdown finished. Below is your graded result.</div>
+  </div>
+{% endif %}
+
+<!-- Score Hero Card -->
+<div class="sm-card p-4 p-md-5 mb-4 animate-fade-up position-relative overflow-hidden">
+  <div class="row align-items-center g-4">
+    <div class="col-lg-8">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        {% if data.passed %}
+          <span class="badge text-bg-success rounded-pill px-3 py-2 fs-6"><i class="bi bi-award-fill me-1"></i>PASSED</span>
+        {% else %}
+          <span class="badge text-bg-danger rounded-pill px-3 py-2 fs-6"><i class="bi bi-x-circle-fill me-1"></i>NOT PASSED</span>
+        {% endif %}
+        <span class="badge text-bg-light border text-muted rounded-pill px-3 py-2">Pass mark: {{ data.pass_percentage }}%</span>
+      </div>
+      <h2 class="h3 fw-bold mb-2">{{ quiz.title }}</h2>
+      <p class="text-muted small mb-4">Submitted {{ data.submitted_at|datefmt('%d %b %Y at %I:%M %p') if data.submitted_at else '' }} &middot; Time taken: {{ data.time_taken_seconds|duration }}</p>
+
+      <div class="row g-3 text-center text-sm-start">
+        <div class="col-6 col-sm-4">
+          <div class="p-3 rounded-4 bg-grad-soft h-100">
+            <div class="small text-muted mb-1">Total Score</div>
+            <div class="h4 fw-bold mb-0">{{ data.score|round|int }} <span class="fs-6 text-muted fw-normal">/ {{ data.max_score|round|int }}</span></div>
+          </div>
+        </div>
+        <div class="col-6 col-sm-4">
+          <div class="p-3 rounded-4 bg-grad-soft h-100">
+            <div class="small text-muted mb-1">Correct Answers</div>
+            <div class="h4 fw-bold mb-0 text-success">{{ data.correct_count }} <span class="fs-6 text-muted fw-normal">/ {{ data.total_questions }}</span></div>
+          </div>
+        </div>
+        <div class="col-6 col-sm-4">
+          <div class="p-3 rounded-4 bg-grad-soft h-100">
+            <div class="small text-muted mb-1">Accuracy / Score</div>
+            <div class="h4 fw-bold mb-0 {{ 'text-success' if data.passed else 'text-danger' }}">{{ data.percentage|round(1) }}%</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2 mt-4 no-print">
+        <form method="post" action="{{ url_for('quizzes.start', quiz_id=quiz.id) }}" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-gradient rounded-pill px-4"><i class="bi bi-arrow-repeat me-2"></i>Retake Quiz</button>
+        </form>
+        <a href="{{ url_for('quizzes.detail', quiz_id=quiz.id) }}" class="btn btn-outline-primary rounded-pill px-4">Quiz Details</a>
+        <a href="{{ url_for('quizzes.index') }}" class="btn btn-outline-secondary rounded-pill px-4">All Quizzes</a>
+        <button type="button" class="btn btn-outline-secondary rounded-pill px-3" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print Report</button>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      {% if quiz_attempts|length > 1 %}
+        <div class="p-3 rounded-4 border bg-grad-soft" style="height:250px">
+          <div class="small fw-semibold text-muted text-center mb-1">Your Score Trend on This Quiz</div>
+          <div style="height:195px"><canvas id="attemptTrendChart"></canvas></div>
+        </div>
+      {% else %}
+        <div class="p-4 rounded-4 bg-grad-soft text-center h-100 d-flex flex-column justify-content-center">
+          <i class="bi {{ 'bi-emoji-sunglasses text-success' if data.passed else 'bi-graph-up-arrow text-primary' }} display-3 mb-3"></i>
+          <h5 class="fw-bold mb-2">{{ 'Well done!' if data.passed else 'Keep practicing — you\'ve got this!' }}</h5>
+          <p class="small text-muted mb-0">
+            {% if data.passed %}You beat the pass mark of {{ data.pass_percentage }}%. Review the explanations below to lock in your knowledge.{% else %}Review the correct answers and explanations below, then click Retake Quiz to improve your score.{% endif %}
+          </p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Review Filter -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 no-print">
+  <h5 class="fw-bold mb-0"><i class="bi bi-journal-check me-2 text-primary"></i>Question-by-Question Review</h5>
+  <div class="btn-group btn-group-sm">
+    <button type="button" class="btn btn-primary active" data-review-filter="all">All ({{ data.review|length }})</button>
+    <button type="button" class="btn btn-outline-danger" data-review-filter="wrong">Incorrect / Skipped ({{ data.total_questions - data.correct_count }})</button>
+    <button type="button" class="btn btn-outline-success" data-review-filter="correct">Correct ({{ data.correct_count }})</button>
+  </div>
+</div>
+
+<div class="d-grid gap-3">
+  {% for item in data.review %}
+    <div class="sm-card p-4 review-item {% if item.is_correct %}review-correct{% else %}review-incorrect{% endif %}" data-correct="{{ '1' if item.is_correct else '0' }}">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge rounded-pill {{ 'text-bg-success' if item.is_correct else 'text-bg-danger' }} px-3 py-2">Question {{ loop.index }}</span>
+          {% if item.chosen_index is none %}
+            <span class="badge text-bg-warning text-dark rounded-pill px-3 py-2">Not Answered</span>
+          {% elif item.is_correct %}
+            <span class="badge text-bg-success rounded-pill px-3 py-2"><i class="bi bi-check-lg me-1"></i>Correct ({{ item.marks }} mark{{ 's' if item.marks != 1 }})</span>
+          {% else %}
+            <span class="badge text-bg-danger rounded-pill px-3 py-2"><i class="bi bi-x-lg me-1"></i>Incorrect (0 / {{ item.marks }})</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="fw-bold fs-6 mb-3" style="line-height:1.55">{{ item.question_text }}</div>
+
+      <div class="row g-2 mb-3">
+        {% for opt in item.options %}
+          {% set is_c = (loop.index0 == item.correct_index) %}
+          {% set is_w = (loop.index0 == item.chosen_index and not item.is_correct) %}
+          <div class="col-md-6">
+            <div class="p-3 rounded-3 border h-100 d-flex align-items-center gap-2 small {% if is_c %}opt-review-correct{% elif is_w %}opt-review-wrong{% endif %}">
+              <span class="opt-letter">{{ loop.index0|opt_letter }}</span>
+              <span class="flex-grow-1">{{ opt }}</span>
+              {% if is_c %}<i class="bi bi-check-circle-fill text-success"></i>{% elif is_w %}<i class="bi bi-x-circle-fill text-danger"></i>{% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+
+      <div class="p-3 rounded-4" style="background:rgba(79,70,229,0.05)">
+        <div class="small mb-2">
+          <span class="me-4"><strong>Your answer:</strong> {% if item.chosen_index is not none %}{{ item.chosen_index|opt_letter }}. {{ item.options[item.chosen_index] }}{% else %}<span class="text-muted">Not answered</span>{% endif %}</span>
+          {% if not item.is_correct %}
+            <span class="text-success"><strong>Correct answer:</strong> {{ item.correct_index|opt_letter }}. {{ item.options[item.correct_index] }}</span>
+          {% endif %}
+        </div>
+        {% if item.explanation %}
+          <div class="small text-muted border-top pt-2"><i class="bi bi-lightbulb-fill text-warning me-1"></i><strong>Explanation:</strong> {{ item.explanation }}</div>
+        {% endif %}
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if quiz_attempts|length > 1 %}
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+SMCharts.render('attemptTrendChart', function (self) {
+  var opts = self.baseOptions();
+  opts.plugins.legend.display = false;
+  opts.scales.y.max = 100;
+  return {
+    type: 'line',
+    data: {
+      labels: [{% for a in quiz_attempts %}'Attempt {{ loop.index }}'{% if not loop.last %}, {% endif %}{% endfor %}],
+      datasets: [{
+        label: 'Score %',
+        data: {{ quiz_attempts|map(attribute='percentage')|list|tojson }},
+        borderColor: '#4f46e5',
+        backgroundColor: 'rgba(79,70,229,0.12)',
+        fill: true, tension: 0.35
+      }]
+    },
+    options: opts
+  };
+});
+</script>
+{% endif %}
+<script>
+document.querySelectorAll('[data-review-filter]').forEach(function (btn) {
+  btn.addEventListener('click', function () {
+    document.querySelectorAll('[data-review-filter]').forEach(function (b) {
+      b.classList.remove('btn-primary', 'active');
+      var f = b.getAttribute('data-review-filter');
+      b.classList.add(f === 'wrong' ? 'btn-outline-danger' : (f === 'correct' ? 'btn-outline-success' : 'btn-outline-primary'));
+    });
+    btn.classList.remove('btn-outline-primary', 'btn-outline-danger', 'btn-outline-success');
+    btn.classList.add('btn-primary', 'active');
+    var mode = btn.getAttribute('data-review-filter');
+    document.querySelectorAll('.review-item').forEach(function (card) {
+      var isCorrect = card.getAttribute('data-correct') === '1';
+      card.style.display = (mode === 'all' || (mode === 'correct' && isCorrect) || (mode === 'wrong' && !isCorrect)) ? '' : 'none';
+    });
+  });
+});
+</script>
+{% endblock %}

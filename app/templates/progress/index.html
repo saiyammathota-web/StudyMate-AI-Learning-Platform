@@ -1,0 +1,324 @@
+{% extends "layouts/app.html" %}
+
+{% block title %}My Progress – StudyMate{% endblock %}
+{% block page_title %}My Progress{% endblock %}
+{% block page_subtitle %}Track study hours, quiz performance, streaks, and learning progress breakdown{% endblock %}
+
+{% block content %}
+<!-- Key Metrics -->
+<div class="row g-3 mb-4">
+  {% set cards = [
+    (stats.study_hours ~ 'h', 'Total Study Time', stats.study_minutes ~ ' minutes recorded', 'bi-stopwatch-fill', 'icon-tint-indigo'),
+    (streak ~ ' day' ~ ('s' if streak != 1 else ''), 'Current Streak', 'Keep studying daily!', 'bi-fire', 'icon-tint-rose'),
+    (month_minutes ~ ' min', 'Study Time This Month', 'Manual & tracked sessions', 'bi-calendar-month-fill', 'icon-tint-sky'),
+    ((stats.avg_quiz_score)|round(1) ~ '%', 'Average Quiz Score', 'Best: ' ~ (stats.best_quiz_score)|round(1) ~ '%', 'bi-trophy-fill', 'icon-tint-amber')
+  ] %}
+  {% for val, label, sub, icon, tint in cards %}
+    <div class="col-6 col-lg-3">
+      <div class="stat-card h-100 d-flex align-items-center gap-3">
+        <span class="stat-icon {{ tint }}"><i class="bi {{ icon }}"></i></span>
+        <div class="overflow-hidden">
+          <div class="h4 fw-bold mb-0">{{ val }}</div>
+          <div class="small fw-semibold">{{ label }}</div>
+          <div class="text-muted text-truncate" style="font-size:0.74rem">{{ sub }}</div>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<!-- Learning Progress Breakdown -->
+<div class="sm-card p-4 mb-4">
+  <div class="row align-items-center g-4">
+    <div class="col-lg-3 text-center text-lg-start border-end-lg">
+      <div class="display-4 fw-bold text-gradient">{{ breakdown.overall }}%</div>
+      <h6 class="fw-bold mb-1">Overall Learning Progress</h6>
+      <p class="small text-muted mb-0">Weighted score from tasks (40%), quiz averages (30%), weekly study goal (20%), and material coverage (10%).</p>
+    </div>
+    <div class="col-lg-9">
+      <div class="row g-3">
+        {% set bars = [
+          ('Task Completion', breakdown.task_pct, 'bg-primary', 'bi-check2-circle'),
+          ('Quiz Performance', breakdown.quiz_pct, 'bg-success', 'bi-patch-question-fill'),
+          ('Weekly Study Goal (' ~ breakdown.weekly_minutes ~ '/' ~ breakdown.weekly_target_minutes ~ 'm)', breakdown.goal_pct, 'bg-warning', 'bi-stopwatch-fill'),
+          ('PDF Engagement (' ~ breakdown.engaged_docs ~ '/' ~ breakdown.total_docs ~ ' PDFs)', breakdown.material_pct, 'bg-info', 'bi-journal-check')
+        ] %}
+        {% for label, pct, color, icon in bars %}
+          <div class="col-md-6">
+            <div class="d-flex justify-content-between small mb-1">
+              <span class="fw-semibold"><i class="bi {{ icon }} me-1 text-primary"></i>{{ label }}</span>
+              <span class="fw-bold">{{ pct }}%</span>
+            </div>
+            <div class="progress"><div class="progress-bar {{ color }}" style="width:{{ [100, pct|round|int]|min }}%"></div></div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row 1 -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="sm-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+          <h5 class="fw-bold mb-1">Study Time Trend</h5>
+          <p class="small text-muted mb-0">Daily study minutes vs tasks completed</p>
+        </div>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Date range">
+          <button type="button" class="btn btn-outline-primary active" id="range7Btn">Last 7 Days</button>
+          <button type="button" class="btn btn-outline-primary" id="range14Btn">Last 14 Days</button>
+        </div>
+      </div>
+      <div style="height:290px"><canvas id="studyTrendChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="sm-card p-4 h-100">
+      <h5 class="fw-bold mb-1">Activity Breakdown</h5>
+      <p class="small text-muted mb-3">Where your tracked study minutes go</p>
+      <div style="height:270px"><canvas id="activityTypeChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row 2 -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="sm-card p-4 h-100">
+      <h5 class="fw-bold mb-1">Quiz Score Progression</h5>
+      <p class="small text-muted mb-3">Percentage scored across your recent quiz attempts</p>
+      <div style="height:280px">
+        {% if quiz_series %}
+          <canvas id="quizProgressChart"></canvas>
+        {% else %}
+          <div class="h-100 d-flex flex-column align-items-center justify-content-center text-muted small text-center">
+            <i class="bi bi-graph-up fs-1 d-block mb-2 opacity-50"></i>
+            Complete a quiz to see your score trend here.<br>
+            <a href="{{ url_for('quizzes.index') }}" class="btn btn-sm btn-outline-primary rounded-pill mt-2">Go to Quizzes</a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="sm-card p-4 h-100">
+      <h5 class="fw-bold mb-1">Subject Performance</h5>
+      <p class="small text-muted mb-3">Average quiz score by subject</p>
+      <div style="height:280px">
+        {% if subj_perf %}
+          <canvas id="subjectPerfChart"></canvas>
+        {% else %}
+          <div class="h-100 d-flex flex-column align-items-center justify-content-center text-muted small text-center">
+            <i class="bi bi-bar-chart fs-1 d-block mb-2 opacity-50"></i>
+            Subject analytics appear once you take subject-tagged quizzes.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Manual Log & Recent Activity -->
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="sm-card p-4 h-100">
+      <h5 class="fw-bold mb-2"><i class="bi bi-plus-circle text-primary me-2"></i>Log Offline Study Time</h5>
+      <p class="small text-muted mb-3">Studied from a physical textbook or offline notes? Log it manually to keep your streak and charts accurate.</p>
+      <form method="post" action="{{ url_for('progress.log_time') }}" class="d-grid gap-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div>
+          <label for="logMinutes" class="form-label small fw-semibold">Duration (minutes)</label>
+          <input type="number" id="logMinutes" name="minutes" class="form-control" min="1" max="720" value="30" required>
+        </div>
+        <div>
+          <label for="logType" class="form-label small fw-semibold">Activity Type</label>
+          <select id="logType" name="activity_type" class="form-select">
+            <option value="reading">Reading / Textbook</option>
+            <option value="notes">Notes &amp; Summarizing</option>
+            <option value="planner">Revision Planning</option>
+            <option value="manual">Other Study</option>
+          </select>
+        </div>
+        <div>
+          <label for="logDoc" class="form-label small fw-semibold">Related PDF <span class="text-muted fw-normal">(optional)</span></label>
+          <select id="logDoc" name="document_id" class="form-select">
+            <option value="">None / General study</option>
+            {% for d in documents %}
+              <option value="{{ d.id }}">{{ d.title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="logDate" class="form-label small fw-semibold">Date</label>
+          <input type="date" id="logDate" name="activity_date" class="form-control" value="{{ weekly14[-1].date }}" max="{{ weekly14[-1].date }}">
+        </div>
+        <button type="submit" class="btn btn-gradient rounded-pill py-2 fw-semibold">Log Study Session</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="sm-card p-4 h-100">
+      <h5 class="fw-bold mb-3"><i class="bi bi-clock-history text-primary me-2"></i>Recent Study Sessions</h5>
+      {% if recent_sessions %}
+        <div class="table-responsive">
+          <table class="table align-middle small mb-4">
+            <thead class="text-muted"><tr><th>Activity</th><th>Document</th><th>Duration</th><th>Date</th></tr></thead>
+            <tbody>
+              {% for s in recent_sessions %}
+                <tr>
+                  <td><span class="type-pill pill-indigo text-capitalize">{{ s.activity_type }}</span></td>
+                  <td class="text-truncate" style="max-width:220px">{{ s.document_title or 'General study session' }}</td>
+                  <td class="fw-semibold">{{ s.duration_seconds|duration }}</td>
+                  <td class="text-muted">{{ s.activity_date|datefmt }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="small text-muted mb-4">No study sessions logged yet. Time spent on pages (heartbeat) and quizzes is recorded automatically.</p>
+      {% endif %}
+
+      <h5 class="fw-bold mb-3"><i class="bi bi-patch-question text-success me-2"></i>Recent Quiz Attempts</h5>
+      {% if recent_attempts %}
+        <div class="table-responsive">
+          <table class="table align-middle small mb-0">
+            <thead class="text-muted"><tr><th>Quiz</th><th>Score</th><th>Result</th><th>Date</th><th></th></tr></thead>
+            <tbody>
+              {% for a in recent_attempts %}
+                <tr>
+                  <td class="fw-semibold text-truncate" style="max-width:220px">{{ a.quiz_title }}</td>
+                  <td>{{ a.score|round|int }}/{{ a.max_score|round|int }} ({{ a.percentage|round(1) }}%)</td>
+                  <td>
+                    {% if a.passed %}<span class="badge text-bg-success">Passed</span>{% else %}<span class="badge text-bg-warning text-dark">Below pass</span>{% endif %}
+                  </td>
+                  <td class="text-muted">{{ a.submitted_at|datefmt }}</td>
+                  <td><a href="{{ url_for('quizzes.result', attempt_id=a.id) }}" class="btn btn-sm btn-link text-primary p-0">View</a></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">Your completed quiz results will appear here.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+(function () {
+  var weekly14 = {{ weekly14|tojson }};
+  var weekly7 = {{ weekly7|tojson }};
+  var studyChart = SMCharts.render('studyTrendChart', function (self) {
+    return {
+      type: 'bar',
+      data: {
+        labels: weekly7.map(function (d) { return d.full_label; }),
+        datasets: [
+          {
+            label: 'Study Minutes',
+            data: weekly7.map(function (d) { return d.study_minutes; }),
+            backgroundColor: 'rgba(79, 70, 229, 0.78)',
+            borderRadius: 6
+          },
+          {
+            label: 'Tasks Completed',
+            data: weekly7.map(function (d) { return d.tasks_completed; }),
+            type: 'line',
+            borderColor: '#10b981',
+            backgroundColor: '#10b981',
+            tension: 0.35
+          }
+        ]
+      },
+      options: self.baseOptions()
+    };
+  });
+
+  function setRange(days) {
+    var data = days === 7 ? weekly7 : weekly14;
+    if (!studyChart) return;
+    studyChart.data.labels = data.map(function (d) { return d.full_label; });
+    studyChart.data.datasets[0].data = data.map(function (d) { return d.study_minutes; });
+    studyChart.data.datasets[1].data = data.map(function (d) { return d.tasks_completed; });
+    studyChart.update();
+    document.getElementById('range7Btn').classList.toggle('active', days === 7);
+    document.getElementById('range14Btn').classList.toggle('active', days === 14);
+  }
+  document.getElementById('range7Btn').addEventListener('click', function () { setRange(7); });
+  document.getElementById('range14Btn').addEventListener('click', function () { setRange(14); });
+
+  {% if activity_breakdown %}
+  SMCharts.render('activityTypeChart', function (self) {
+    var opts = self.baseOptions();
+    delete opts.scales;
+    return {
+      type: 'doughnut',
+      data: {
+        labels: {{ activity_breakdown|map(attribute='activity_type')|map('title')|list|tojson }},
+        datasets: [{
+          data: {{ activity_breakdown|map(attribute='secs')|list|tojson }}.map(function (s) { return Math.round(s / 60 * 10) / 10; }),
+          backgroundColor: ['#6366f1', '#8b5cf6', '#10b981', '#f59e0b', '#0ea5e9', '#f43f5e'],
+          borderWidth: 0
+        }]
+      },
+      options: (function () { var o = self.baseOptions(); delete o.scales; o.plugins.tooltip.callbacks = { label: function (ctx) { return ' ' + ctx.label + ': ' + ctx.parsed + ' min'; } }; return o; })()
+    };
+  });
+  {% endif %}
+
+  {% if quiz_series %}
+  SMCharts.render('quizProgressChart', function (self) {
+    var opts = self.baseOptions();
+    opts.scales.y.max = 100;
+    return {
+      type: 'line',
+      data: {
+        labels: {{ quiz_series|map(attribute='label')|list|tojson }},
+        datasets: [{
+          label: 'Score %',
+          data: {{ quiz_series|map(attribute='percentage')|list|tojson }},
+          borderColor: '#6366f1',
+          backgroundColor: 'rgba(99, 102, 241, 0.14)',
+          pointBackgroundColor: '#6366f1',
+          pointRadius: 4,
+          fill: true,
+          tension: 0.35
+        }]
+      },
+      options: opts
+    };
+  });
+  {% endif %}
+
+  {% if subj_perf %}
+  SMCharts.render('subjectPerfChart', function (self) {
+    var opts = self.baseOptions();
+    opts.indexAxis = 'y';
+    opts.scales.x.max = 100;
+    return {
+      type: 'bar',
+      data: {
+        labels: {{ subj_perf|map(attribute='subject')|list|tojson }},
+        datasets: [{
+          label: 'Avg Score %',
+          data: {{ subj_perf|map(attribute='avg_pct')|list|tojson }},
+          backgroundColor: ['#6366f1', '#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#3b82f6', '#14b8a6'],
+          borderRadius: 8
+        }]
+      },
+      options: opts
+    };
+  });
+  {% endif %}
+})();
+</script>
+{% endblock %}

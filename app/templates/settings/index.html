@@ -1,0 +1,160 @@
+{% extends "layouts/app.html" %}
+
+{% block title %}Settings – StudyMate{% endblock %}
+{% block page_title %}Settings{% endblock %}
+{% block page_subtitle %}Personalize appearance, study goals, AI defaults, and email reminders{% endblock %}
+
+{% block content %}
+<form method="post" action="{{ url_for('settings.update_settings') }}" id="settingsForm">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <!-- Appearance -->
+      <div class="sm-card p-4 mb-4">
+        <h5 class="fw-bold mb-1"><i class="bi bi-palette-fill text-primary me-2"></i>Appearance &amp; Theme</h5>
+        <p class="small text-muted mb-3">Choose how StudyMate looks on this device. Theme applies immediately and syncs to your account.</p>
+        <div class="row g-3">
+          {% for val, icon, title, desc in [
+            ('light', 'bi-sun-fill', 'Light', 'Clean, bright interface for daytime study'),
+            ('dark', 'bi-moon-stars-fill', 'Dark', 'Easy on the eyes for late-night sessions'),
+            ('system', 'bi-laptop-fill', 'System', 'Automatically match your OS preference')
+          ] %}
+            <div class="col-md-4">
+              <input type="radio" class="btn-check" name="theme" id="theme_{{ val }}" value="{{ val }}" {% if settings.theme == val %}checked{% endif %}>
+              <label class="p-3 rounded-4 border w-100 h-100 text-center d-block cursor-pointer theme-card-label" for="theme_{{ val }}" style="cursor:pointer">
+                <i class="bi {{ icon }} fs-2 d-block mb-2 {{ 'text-primary' if settings.theme == val }}"></i>
+                <span class="fw-bold d-block">{{ title }}</span>
+                <span class="small text-muted" style="font-size:0.76rem">{{ desc }}</span>
+              </label>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Study Goals -->
+      <div class="sm-card p-4 mb-4">
+        <h5 class="fw-bold mb-1"><i class="bi bi-bullseye text-danger me-2"></i>Study Goals &amp; Defaults</h5>
+        <p class="small text-muted mb-3">These targets power your daily goal bars, progress score, and quiz settings.</p>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label for="dailyGoal" class="form-label small fw-semibold">Daily Study Time Goal (minutes)</label>
+            <input type="number" class="form-control" id="dailyGoal" name="daily_goal_minutes" value="{{ settings.daily_goal_minutes }}" min="15" max="1440" required>
+            <div class="form-text">Between 15 minutes and 24 hours. Default: 120 min.</div>
+          </div>
+          <div class="col-md-6">
+            <label for="taskGoal" class="form-label small fw-semibold">Daily Task Completion Goal</label>
+            <input type="number" class="form-control" id="taskGoal" name="daily_task_goal" value="{{ settings.daily_task_goal }}" min="1" max="50" required>
+            <div class="form-text">Number of planner tasks to finish each day.</div>
+          </div>
+          <div class="col-md-6">
+            <label for="quizDefault" class="form-label small fw-semibold">Default Quiz Length (questions)</label>
+            <input type="number" class="form-control" id="quizDefault" name="default_quiz_questions" value="{{ settings.default_quiz_questions }}" min="1" max="25" required>
+            <div class="form-text">Pre-selected question count when generating quizzes.</div>
+          </div>
+          <div class="col-md-6">
+            <label for="notesDefault" class="form-label small fw-semibold">Default Notes Format</label>
+            <select class="form-select" id="notesDefault" name="default_notes_type">
+              {% for key, label in notes_types.items() %}
+                <option value="{{ key }}" {% if settings.default_notes_type == key %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text">Pre-selected note style in the Notes Generator.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Notifications & Reminders -->
+      <div class="sm-card p-4 mb-4">
+        <h5 class="fw-bold mb-1"><i class="bi bi-bell-fill text-warning me-2"></i>Notifications &amp; Reminders</h5>
+        <p class="small text-muted mb-3">Control study reminders and platform notifications.</p>
+        <div class="d-grid gap-3">
+          <div class="d-flex align-items-center justify-content-between p-3 rounded-4 bg-grad-soft flex-wrap gap-2">
+            <div class="pe-3">
+              <div class="fw-semibold">Study Reminders</div>
+              <div class="small text-muted">Show reminder alerts for upcoming tasks and exams in your notification bell.</div>
+            </div>
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" role="switch" id="studyReminders" name="study_reminders" value="1" {% if settings.study_reminders %}checked{% endif %}>
+            </div>
+          </div>
+          <div class="d-flex align-items-center justify-content-between p-3 rounded-4 bg-grad-soft flex-wrap gap-2">
+            <div class="pe-3">
+              <div class="fw-semibold">Preferred Reminder Time</div>
+              <div class="small text-muted">Time of day to receive daily study nudges.</div>
+            </div>
+            <input type="time" name="reminder_time" class="form-control" style="max-width:150px" value="{{ settings.reminder_time|timefmt('%H:%M') }}" aria-label="Reminder time">
+          </div>
+          <div class="d-flex align-items-center justify-content-between p-3 rounded-4 bg-grad-soft flex-wrap gap-2">
+            <div class="pe-3">
+              <div class="fw-semibold">Email Notifications</div>
+              <div class="small text-muted">Allow reminder digests and account emails to be sent to <strong>{{ g.user.email }}</strong>.</div>
+            </div>
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" role="switch" id="emailNotifs" name="email_notifications" value="1" {% if settings.email_notifications %}checked{% endif %}>
+            </div>
+          </div>
+          <div class="d-flex align-items-center justify-content-between p-3 rounded-4 bg-grad-soft flex-wrap gap-2">
+            <div class="pe-3">
+              <div class="fw-semibold">Weekly Progress Summary</div>
+              <div class="small text-muted">Receive a weekly digest of your study hours, quiz scores, and completed tasks.</div>
+            </div>
+            <div class="form-check form-switch mb-0">
+              <input class="form-check-input" type="checkbox" role="switch" id="weeklySummary" name="weekly_summary" value="1" {% if settings.weekly_summary %}checked{% endif %}>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-3 align-items-center">
+        <button type="submit" class="btn btn-gradient rounded-pill px-5 py-2 fw-semibold"><i class="bi bi-check2-circle me-2"></i>Save All Preferences</button>
+        <a href="{{ url_for('profile.index') }}" class="btn btn-outline-secondary rounded-pill px-4">Manage Profile &amp; Password</a>
+      </div>
+    </div>
+
+    <!-- Right Column -->
+    <div class="col-lg-4">
+      <div class="sm-card p-4 mb-4">
+        <h6 class="fw-bold mb-3"><i class="bi bi-bell me-2 text-primary"></i>Notification Center</h6>
+        <p class="small text-muted">View, filter, and manage your full notification history — reminders, quiz results, exams, and platform announcements.</p>
+        <a href="{{ url_for('settings.notifications') }}" class="btn btn-outline-primary w-100 rounded-pill btn-sm">
+          Open Notifications
+          {% if unread_notifications_count %}<span class="badge text-bg-danger ms-1">{{ unread_notifications_count }}</span>{% endif %}
+        </a>
+      </div>
+
+      <div class="sm-card p-4 mb-4">
+        <h6 class="fw-bold mb-3"><i class="bi bi-shield-lock me-2 text-success"></i>Account Security</h6>
+        <ul class="list-unstyled small text-muted d-grid gap-2 mb-0">
+          <li><i class="bi bi-check-circle-fill text-success me-2"></i>Passwords hashed with Werkzeug PBKDF2</li>
+          <li><i class="bi bi-check-circle-fill text-success me-2"></i>CSRF protection on every form</li>
+          <li><i class="bi bi-check-circle-fill text-success me-2"></i>Session invalidated on password/role change</li>
+          <li><i class="bi bi-check-circle-fill text-success me-2"></i>Private file storage outside public static folder</li>
+        </ul>
+      </div>
+
+      <div class="sm-card p-4">
+        <h6 class="fw-bold mb-2"><i class="bi bi-info-circle me-2 text-info"></i>Need Help?</h6>
+        <p class="small text-muted mb-2">Explore how StudyMate's AI tools, PDF privacy, and quizzes work.</p>
+        <a href="{{ url_for('main.about') }}" class="small fw-semibold text-primary text-decoration-none">Read About StudyMate <i class="bi bi-arrow-right"></i></a>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  document.querySelectorAll('input[name="theme"]').forEach(function (radio) {
+    radio.addEventListener('change', function () {
+      if (window.smApplyTheme) {
+        window.smApplyTheme(this.value, true);
+      }
+      document.querySelectorAll('.theme-card-label i:first-child').forEach(function (ic) { ic.classList.remove('text-primary'); });
+      var lbl = document.querySelector('label[for="' + this.id + '"] i');
+      if (lbl) lbl.classList.add('text-primary');
+    });
+  });
+})();
+</script>
+{% endblock %}

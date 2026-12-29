@@ -1,0 +1,133 @@
+{% extends "layouts/app.html" %}
+
+{% block title %}AI PDF Chatbot – StudyMate{% endblock %}
+{% block page_title %}AI PDF Chatbot{% endblock %}
+{% block page_subtitle %}Ask questions about your PDFs and get answers grounded in your study material with page citations{% endblock %}
+
+{% block content %}
+<div class="chat-layout">
+  <!-- Left History Panel -->
+  <div class="d-flex flex-column gap-3">
+    <div class="sm-card p-3">
+      <h6 class="fw-bold small mb-3 text-uppercase text-muted" style="letter-spacing:0.06em"><i class="bi bi-clock-history me-1"></i>Recent Conversations</h6>
+      <div class="chat-history-panel" style="max-height:420px">
+        {% if sessions %}
+          {% for s in sessions %}
+            <a href="{{ url_for('chat.view_session', session_id=s.id) }}" class="chat-history-item">
+              <div class="overflow-hidden flex-grow-1">
+                <div class="text-truncate" data-chat-item-title>{{ s.title }}</div>
+                <div class="text-muted fw-normal" style="font-size:0.72rem">
+                  {{ s.message_count }} msgs &middot; {{ s.updated_at|timeago }}
+                </div>
+              </div>
+              <i class="bi bi-chevron-right small opacity-50"></i>
+            </a>
+          {% endfor %}
+        {% else %}
+          <div class="text-center text-muted small py-4">
+            <i class="bi bi-chat-square fs-3 d-block mb-2 opacity-50"></i>
+            No conversations yet.<br>Start a new chat on the right!
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if documents %}
+      <div class="sm-card p-3">
+        <h6 class="fw-bold small mb-2 text-uppercase text-muted"><i class="bi bi-lightning-charge-fill text-warning me-1"></i>Chat Tips</h6>
+        <ul class="small text-muted mb-0 ps-3 d-grid gap-2">
+          <li>Ask specific questions like <em>"Explain osmosis with an example"</em>.</li>
+          <li>Ask follow-ups like <em>"Can you simplify that further?"</em> — the AI remembers context.</li>
+          <li>Click page citation chips to open the exact page of your PDF.</li>
+        </ul>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Right New Chat Workspace -->
+  <div>
+    <div class="sm-card p-4 p-md-5 mb-4 position-relative overflow-hidden animate-fade-up">
+      <div class="position-absolute rounded-circle bg-grad-soft" style="width:260px;height:260px;right:-80px;top:-80px"></div>
+      <div class="position-relative">
+        <div class="stat-icon icon-tint-indigo mb-3" style="width:60px;height:60px;font-size:1.8rem;border-radius:18px">
+          <i class="bi bi-robot"></i>
+        </div>
+        <h2 class="h3 fw-bold mb-2">Talk to your textbooks</h2>
+        <p class="text-muted mb-4" style="max-width:640px">
+          Choose a PDF (or search across your entire library) and start an intelligent conversation.
+          StudyMate retrieves the most relevant pages, cites its sources, and tells you honestly if the answer is not in your PDF.
+        </p>
+
+        {% if documents %}
+          <form method="post" action="{{ url_for('chat.create_session') }}" class="p-4 rounded-4 border bg-grad-soft" style="border-color:rgba(79,70,229,0.15) !important">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="chatDocSelect" class="form-label small fw-semibold"><i class="bi bi-file-earmark-pdf me-1 text-danger"></i>Choose a PDF to study</label>
+                <select class="form-select" id="chatDocSelect" name="document_id" onchange="document.getElementById('chatSubjectSelect').disabled = !!this.value && this.value !== 'all'">
+                  <option value="all" {% if not selected_doc %}selected{% endif %}>All My PDFs (Cross-document search)</option>
+                  {% for doc in documents %}
+                    <option value="{{ doc.id }}" {% if selected_doc == doc.id %}selected{% endif %}>{{ doc.title }} ({{ doc.page_count }}p)</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label for="chatSubjectSelect" class="form-label small fw-semibold"><i class="bi bi-folder2 me-1 text-primary"></i>Or narrow by Subject</label>
+                <select class="form-select" id="chatSubjectSelect" name="subject" {% if selected_doc %}disabled{% endif %}>
+                  <option value="">All Subjects</option>
+                  {% for subj in documents|map(attribute='subject')|unique %}
+                    <option value="{{ subj }}">{{ subj }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-8">
+                <label for="chatTitleInput" class="form-label small fw-semibold">Chat Name <span class="text-muted fw-normal">(optional)</span></label>
+                <input type="text" class="form-control" id="chatTitleInput" name="title" maxlength="200" placeholder="e.g. Chapter 4 Revision Doubts">
+              </div>
+              <div class="col-md-4 d-flex align-items-end">
+                <button type="submit" class="btn btn-gradient w-100 rounded-3 py-2 fw-semibold">
+                  Start Chatting <i class="bi bi-arrow-right ms-2"></i>
+                </button>
+              </div>
+            </div>
+          </form>
+        {% else %}
+          <div class="alert alert-info rounded-4 border-0 mb-0 d-flex align-items-center gap-3">
+            <i class="bi bi-info-circle-fill fs-3"></i>
+            <div>
+              <div class="fw-bold">You need at least one PDF to chat!</div>
+              <div class="small">Upload your lecture notes or textbook PDF first so the AI has material to ground its answers in.</div>
+              <a href="{{ url_for('documents.index') }}" class="btn btn-sm btn-primary rounded-pill mt-2"><i class="bi bi-upload me-1"></i>Upload a PDF Now</a>
+            </div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Recent sessions cards -->
+    {% if sessions %}
+      <h5 class="fw-bold mb-3">Pick up where you left off</h5>
+      <div class="row g-3">
+        {% for s in sessions[:6] %}
+          <div class="col-md-6">
+            <div class="sm-card sm-card-hover p-3 h-100 d-flex align-items-center gap-3">
+              <div class="stat-icon {{ 'icon-tint-indigo' if s.document_id else 'icon-tint-purple' }}" style="width:44px;height:44px;font-size:1.15rem">
+                <i class="bi {{ 'bi-file-earmark-pdf-fill' if s.document_id else 'bi-collection-fill' }}"></i>
+              </div>
+              <div class="flex-grow-1 overflow-hidden">
+                <a href="{{ url_for('chat.view_session', session_id=s.id) }}" class="fw-semibold text-truncate d-block" style="color:var(--sm-text)">{{ s.title }}</a>
+                <div class="small text-muted text-truncate">{{ s.document_title or (s.subject ~ ' subject') if s.subject else '' }}{{ 'All PDFs' if not s.document_title and not s.subject }}</div>
+                <div class="text-muted" style="font-size:0.74rem">{{ s.message_count }} messages &middot; {{ s.updated_at|timeago }}</div>
+              </div>
+              <form method="post" action="{{ url_for('chat.delete_session', session_id=s.id) }}" data-confirm="Delete this conversation and all its messages?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-link text-muted" title="Delete chat"><i class="bi bi-trash"></i></button>
+              </form>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

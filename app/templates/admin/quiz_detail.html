@@ -1,0 +1,100 @@
+{% extends "layouts/app.html" %}
+{% from "_macros.html" import difficulty_pill %}
+
+{% block title %}{{ quiz.title }} – Admin Quiz Inspection{% endblock %}
+{% block page_title %}Quiz Moderation Details{% endblock %}
+{% block page_subtitle %}Review quiz questions, answer keys, and student attempt outcomes{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <a href="{{ url_for('admin.quizzes') }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3"><i class="bi bi-arrow-left me-1"></i>Back to All Quizzes</a>
+  <form method="post" action="{{ url_for('admin.delete_quiz', quiz_id=quiz.id) }}" data-confirm="Delete quiz '{{ quiz.title }}' permanently?" class="m-0">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-4"><i class="bi bi-trash me-1"></i>Delete This Quiz</button>
+  </form>
+</div>
+
+<div class="sm-card p-4 mb-4">
+  <div class="row align-items-center g-3">
+    <div class="col-lg-8">
+      <div class="d-flex flex-wrap gap-2 mb-2 align-items-center">
+        <h3 class="fw-bold mb-0 me-2">{{ quiz.title }}</h3>
+        {{ difficulty_pill(quiz.difficulty) }}
+        <span class="type-pill pill-indigo">{{ quiz.source|upper }}</span>
+      </div>
+      <p class="small text-muted mb-2">
+        Subject: <strong>{{ quiz.subject or 'General' }}</strong> &middot; Topic: <strong>{{ quiz.topic or 'General' }}</strong> &middot; Pass mark: <strong>{{ quiz.pass_percentage }}%</strong>
+      </p>
+      <p class="small text-muted mb-0">
+        Created by <a href="{{ url_for('admin.student_detail', user_id=quiz.user_id) }}" class="fw-semibold">{{ quiz.owner_name }}</a> ({{ quiz.owner_email }}) on {{ quiz.created_at|datefmt('%d %b %Y at %H:%M') }}
+      </p>
+    </div>
+    <div class="col-lg-4 text-lg-end">
+      <div class="d-flex justify-content-lg-end gap-3">
+        <div class="p-3 rounded-4 bg-grad-soft text-center"><div class="h4 fw-bold mb-0 text-primary">{{ quiz.total_questions }}</div><div class="small text-muted">Questions</div></div>
+        <div class="p-3 rounded-4 bg-grad-soft text-center"><div class="h4 fw-bold mb-0 text-primary">{{ quiz.duration_minutes }}m</div><div class="small text-muted">Duration</div></div>
+        <div class="p-3 rounded-4 bg-grad-soft text-center"><div class="h4 fw-bold mb-0 text-primary">{{ attempts|length }}</div><div class="small text-muted">Attempts</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-xl-7">
+    <h5 class="fw-bold mb-3"><i class="bi bi-list-check me-2 text-primary"></i>Questions &amp; Answer Key (Moderator View)</h5>
+    <div class="d-grid gap-3">
+      {% for q in questions %}
+        <div class="sm-card p-4">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="badge text-bg-primary rounded-pill">Q{{ loop.index }}</span>
+            <span class="small text-muted">{{ q.marks }} mark{{ 's' if q.marks != 1 }}</span>
+          </div>
+          <div class="fw-semibold mb-3">{{ q.question_text }}</div>
+          <div class="row g-2 mb-3">
+            {% for opt in q.options %}
+              <div class="col-md-6">
+                <div class="p-2 px-3 rounded-3 border small d-flex align-items-center gap-2 {% if loop.index0 == q.correct_index %}opt-review-correct fw-semibold{% endif %}">
+                  <span class="opt-letter">{{ loop.index0|opt_letter }}</span>
+                  <span>{{ opt }}</span>
+                  {% if loop.index0 == q.correct_index %}<i class="bi bi-check-circle-fill text-success ms-auto"></i>{% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+          {% if q.explanation %}
+            <div class="small text-muted p-2 px-3 rounded-3 bg-grad-soft"><i class="bi bi-lightbulb me-1 text-warning"></i><strong>Explanation:</strong> {{ q.explanation }}</div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="col-xl-5">
+    <div class="sm-card p-4">
+      <h5 class="fw-bold mb-3"><i class="bi bi-people me-2 text-success"></i>Recent Attempts</h5>
+      {% if attempts %}
+        <div class="table-responsive">
+          <table class="table align-middle small mb-0">
+            <thead class="text-muted"><tr><th>Student</th><th>Score</th><th>Time</th><th>Status</th></tr></thead>
+            <tbody>
+              {% for a in attempts %}
+                <tr>
+                  <td>
+                    <a href="{{ url_for('admin.student_detail', user_id=a.user_id) }}" class="fw-semibold text-decoration-none">{{ a.student_name }}</a>
+                    <div class="text-muted" style="font-size:0.72rem">{{ a.submitted_at|datefmt('%d %b %H:%M') if a.submitted_at else 'Started ' ~ a.started_at|timeago }}</div>
+                  </td>
+                  <td>{% if a.status != 'in_progress' %}{{ a.percentage|round|int }}%{% else %}—{% endif %}</td>
+                  <td class="text-muted">{{ a.time_taken_seconds|duration if a.time_taken_seconds else '—' }}</td>
+                  <td><span class="badge {{ 'text-bg-success' if a.passed and a.status != 'in_progress' else ('text-bg-danger' if a.status != 'in_progress' else 'text-bg-info') }}">{% if a.status == 'in_progress' %}Active{% elif a.passed %}Pass{% else %}Fail{% endif %}</span></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">Nobody has attempted this quiz yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
