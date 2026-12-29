@@ -27,6 +27,10 @@ class Config:
     DB_USER = os.environ.get("DB_USER", "root")
     DB_PASSWORD = os.environ.get("DB_PASSWORD", "")
     DB_NAME = os.environ.get("DB_NAME", "studymate_db")
+    DB_SSL_CA = os.environ.get(
+    "DB_SSL_CA",
+    str(BASE_DIR / "certs" / "ca.pem")
+)
     DB_CHARSET = "utf8mb4"
     DB_CONNECT_TIMEOUT = 10
 
